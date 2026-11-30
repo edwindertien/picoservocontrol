@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 300" width="960" height="300" role="img" aria-label="Frame pipeline">
+<defs><marker id="a" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto"><path d="M0,0 L9,3.5 L0,7 z" fill="#475569"/></marker></defs>
+<rect width="960" height="300" rx="10" fill="#f8fafc"/>
+<text xml:space="preserve" x="480" y="26" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#0f172a" text-anchor="middle" font-weight="bold">One station frame (every 20 ms)</text>
+<rect x="18" y="70" width="120" height="92" rx="8" fill="#dbeafe" stroke="#3b82f6" stroke-width="1.5"/>
+<text xml:space="preserve" x="78" y="96" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0f172a" text-anchor="middle" font-weight="bold">panel / USB / MIDI</text>
+<text xml:space="preserve" x="78" y="118" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">events -&gt; actions,</text>
+<text xml:space="preserve" x="78" y="133" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">knob values</text>
+<text xml:space="preserve" x="78" y="60" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#64748b" text-anchor="middle" font-weight="bold">1</text>
+<line x1="138" y1="116" x2="152" y2="116" stroke="#475569" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="152" y="70" width="120" height="92" rx="8" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<text xml:space="preserve" x="212" y="96" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0f172a" text-anchor="middle" font-weight="bold">servoFrame</text>
+<text xml:space="preserve" x="212" y="118" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">read ST3215</text>
+<text xml:space="preserve" x="212" y="133" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">position (teach)</text>
+<text xml:space="preserve" x="212" y="60" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#64748b" text-anchor="middle" font-weight="bold">2</text>
+<line x1="272" y1="116" x2="286" y2="116" stroke="#475569" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="286" y="70" width="120" height="92" rx="8" fill="#fde68a" stroke="#d97706" stroke-width="1.5"/>
+<text xml:space="preserve" x="346" y="96" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0f172a" text-anchor="middle" font-weight="bold">mapEarly</text>
+<text xml:space="preserve" x="346" y="118" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">graph: out.ch blocks</text>
+<text xml:space="preserve" x="346" y="133" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">write live values</text>
+<text xml:space="preserve" x="346" y="60" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#64748b" text-anchor="middle" font-weight="bold">3</text>
+<line x1="406" y1="116" x2="420" y2="116" stroke="#475569" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="420" y="70" width="120" height="92" rx="8" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<text xml:space="preserve" x="480" y="96" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0f172a" text-anchor="middle" font-weight="bold">engine.tick</text>
+<text xml:space="preserve" x="480" y="118" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">record / playback</text>
+<text xml:space="preserve" x="480" y="133" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">out = take (+ live)</text>
+<text xml:space="preserve" x="480" y="60" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#64748b" text-anchor="middle" font-weight="bold">4</text>
+<line x1="540" y1="116" x2="554" y2="116" stroke="#475569" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="554" y="70" width="120" height="92" rx="8" fill="#fde68a" stroke="#d97706" stroke-width="1.5"/>
+<text xml:space="preserve" x="614" y="96" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0f172a" text-anchor="middle" font-weight="bold">mapLate</text>
+<text xml:space="preserve" x="614" y="118" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">graph: overlay on</text>
+<text xml:space="preserve" x="614" y="133" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">the engine output</text>
+<text xml:space="preserve" x="614" y="60" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#64748b" text-anchor="middle" font-weight="bold">5</text>
+<line x1="674" y1="116" x2="688" y2="116" stroke="#475569" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="688" y="70" width="120" height="92" rx="8" fill="#fee2e2" stroke="#dc2626" stroke-width="1.5"/>
+<text xml:space="preserve" x="748" y="96" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0f172a" text-anchor="middle" font-weight="bold">writeOutputs</text>
+<text xml:space="preserve" x="748" y="118" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">ST3215 sync write,</text>
+<text xml:space="preserve" x="748" y="133" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">PCA9685, CRSF frame</text>
+<text xml:space="preserve" x="748" y="60" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#64748b" text-anchor="middle" font-weight="bold">6</text>
+<line x1="808" y1="116" x2="822" y2="116" stroke="#475569" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="822" y="70" width="120" height="92" rx="8" fill="#dbeafe" stroke="#3b82f6" stroke-width="1.5"/>
+<text xml:space="preserve" x="882" y="96" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0f172a" text-anchor="middle" font-weight="bold">panelFeedback</text>
+<text xml:space="preserve" x="882" y="118" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">LED rings, button</text>
+<text xml:space="preserve" x="882" y="133" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">LEDs (1 s refresh)</text>
+<text xml:space="preserve" x="882" y="60" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#64748b" text-anchor="middle" font-weight="bold">7</text>
+<rect x="40" y="200" width="880" height="70" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+<text xml:space="preserve" x="480" y="222" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#334155" text-anchor="middle" font-weight="normal">Also every loop: animWeb().tick() (HTTP), crsfService(), MapLink (serial), Wi-Fi autostart once after the TRS port is up.</text>
+<text xml:space="preserve" x="480" y="242" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#334155" text-anchor="middle" font-weight="normal">Knob blocks (in.knob) read panel values; out.ch blocks write channels. "early" blocks replace live values, "late" blocks overlay playback.</text>
+<text xml:space="preserve" x="480" y="260" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#334155" text-anchor="middle" font-weight="normal">Channels: 16 x 0..4095. Servo targets keep their own range (ST3215 reads it back from the servo).</text>
+</svg>

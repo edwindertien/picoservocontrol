@@ -1,0 +1,101 @@
+# Behringer X-Touch Mini, STANDARD mode, Layer A.
+# VERIFIED on hardware (2026-11-28): the panel listens on MIDI channel 11 (ochan) and its LEDs echo the controls:
+#   ring of encoder n = CC n (0..127), button LED = the button's own note (0 off, 1..127 on).  No mode switch (CC127) is sent.
+# ASSUMED (factory layer A, not confirmed): encoders CC1-8 absolute, encoder push notes 0-7, buttons notes 8-23, fader CC9.
+# If a control does nothing: open Animation > MIDI monitor, press it, and edit the numbers below (or copy this file to /panels/xtouch.map).
+# For endless rotation set the encoders to 'Relative' in the X-Touch Editor and change 'abs' to 'sign' (Mackie style) or 'twos'.
+panel,X-Touch Mini
+kind,midi
+usb,1397,00b3
+usb,1397,00b0
+chan,0
+ochan,11
+in,cc,1,rel,1,abs,32
+in,note,0,solo,1
+in,note,8,arm,1
+in,cc,2,rel,2,abs,32
+in,note,1,solo,2
+in,note,9,arm,2
+in,cc,3,rel,3,abs,32
+in,note,2,solo,3
+in,note,10,arm,3
+in,cc,4,rel,4,abs,32
+in,note,3,solo,4
+in,note,11,arm,4
+in,cc,5,rel,5,abs,32
+in,note,4,solo,5
+in,note,12,arm,5
+in,cc,6,rel,6,abs,32
+in,note,5,solo,6
+in,note,13,arm,6
+in,cc,7,rel,7,abs,32
+in,note,6,solo,7
+in,note,14,arm,7
+in,cc,8,rel,8,abs,32
+in,note,7,solo,8
+in,note,15,arm,8
+in,cc,9,gain                 # fader = master gain (servo torque limit), always active
+in,note,16,home              # button 9
+in,note,17,teach             # button 10  hand-guided teaching on/off
+in,note,18,stepb             # button 11  step back
+in,note,19,stepf             # button 12  step forward
+in,note,20,loop              # button 13
+in,note,21,stop              # button 14
+in,note,22,playtoggle        # button 15
+in,note,23,rectoggle         # button 16
+# Layer B = channels 9..16.  ASSUMED numbers (Behringer layer B, not confirmed here): encoders CC 11-18, pushes notes 24-31,
+# buttons notes 32-47.  Check with Animation > MIDI monitor and correct; ring / LED feedback is only sent for layer A.
+in,cc,11,rel,9,abs,32
+in,note,24,solo,9
+in,note,32,arm,9
+in,cc,12,rel,10,abs,32
+in,note,25,solo,10
+in,note,33,arm,10
+in,cc,13,rel,11,abs,32
+in,note,26,solo,11
+in,note,34,arm,11
+in,cc,14,rel,12,abs,32
+in,note,27,solo,12
+in,note,35,arm,12
+in,cc,15,rel,13,abs,32
+in,note,28,solo,13
+in,note,36,arm,13
+in,cc,16,rel,14,abs,32
+in,note,29,solo,14
+in,note,37,arm,14
+in,cc,17,rel,15,abs,32
+in,note,30,solo,15
+in,note,38,arm,15
+in,cc,18,rel,16,abs,32
+in,note,31,solo,16
+in,note,39,arm,16
+in,cc,10,gain
+in,note,40,home
+in,note,41,teach
+in,note,42,stepb
+in,note,43,stepf
+in,note,44,loop
+in,note,45,stop
+in,note,46,playtoggle
+in,note,47,rectoggle
+out,cc,1,pos,1,0,127
+out,note,8,arm,1,0,127
+out,cc,2,pos,2,0,127
+out,note,9,arm,2,0,127
+out,cc,3,pos,3,0,127
+out,note,10,arm,3,0,127
+out,cc,4,pos,4,0,127
+out,note,11,arm,4,0,127
+out,cc,5,pos,5,0,127
+out,note,12,arm,5,0,127
+out,cc,6,pos,6,0,127
+out,note,13,arm,6,0,127
+out,cc,7,pos,7,0,127
+out,note,14,arm,7,0,127
+out,cc,8,pos,8,0,127
+out,note,15,arm,8,0,127
+out,note,17,teach,-,0,127
+out,note,20,loop,-,0,127
+out,note,21,stop,-,0,127
+out,note,22,play,-,0,127
+out,note,23,rec,-,0,127

@@ -1,0 +1,330 @@
+{
+ "format": "anim-mapping",
+ "version": 1,
+ "frameMs": 20,
+ "nodes": [
+  {
+   "id": "kp",
+   "type": "in.knob",
+   "p": {
+    "name": "Left X pan",
+    "bind": "axis 3",
+    "value": 0.5
+   },
+   "x": 12,
+   "y": 10
+  },
+  {
+   "id": "sp",
+   "type": "fx.scale",
+   "p": {
+    "gain": 1.6,
+    "offset": -0.3,
+    "clamp": "on"
+   },
+   "x": 200,
+   "y": 10
+  },
+  {
+   "id": "lp",
+   "type": "fx.lowpass",
+   "p": {
+    "tau": 80
+   },
+   "x": 390,
+   "y": 10
+  },
+  {
+   "id": "o0",
+   "type": "out.ch",
+   "p": {
+    "ch": 1,
+    "label": "pan",
+    "min": 745,
+    "max": 3351
+   },
+   "x": 800,
+   "y": 10
+  },
+  {
+   "id": "kw",
+   "type": "in.knob",
+   "p": {
+    "name": "Right Y tilt",
+    "bind": "axis 1",
+    "value": 0.5
+   },
+   "x": 12,
+   "y": 340
+  },
+  {
+   "id": "sw",
+   "type": "fx.scale",
+   "p": {
+    "gain": -0.55,
+    "offset": 0.775,
+    "clamp": "on"
+   },
+   "x": 200,
+   "y": 340
+  },
+  {
+   "id": "lw",
+   "type": "fx.lowpass",
+   "p": {
+    "tau": 80
+   },
+   "x": 390,
+   "y": 340
+  },
+  {
+   "id": "o3",
+   "type": "out.ch",
+   "p": {
+    "ch": 4,
+    "label": "wrist",
+    "min": 0,
+    "max": 4095
+   },
+   "x": 800,
+   "y": 340
+  },
+  {
+   "id": "kr",
+   "type": "in.knob",
+   "p": {
+    "name": "Right X head",
+    "bind": "axis 0",
+    "value": 0.5
+   },
+   "x": 12,
+   "y": 450
+  },
+  {
+   "id": "sr",
+   "type": "fx.scale",
+   "p": {
+    "gain": 1.0,
+    "offset": 0.0,
+    "clamp": "on"
+   },
+   "x": 200,
+   "y": 450
+  },
+  {
+   "id": "lr",
+   "type": "fx.lowpass",
+   "p": {
+    "tau": 80
+   },
+   "x": 390,
+   "y": 450
+  },
+  {
+   "id": "o4",
+   "type": "out.ch",
+   "p": {
+    "ch": 5,
+    "label": "roll",
+    "min": 0,
+    "max": 4095
+   },
+   "x": 800,
+   "y": 450
+  },
+  {
+   "id": "sg",
+   "type": "fx.scale",
+   "p": {
+    "gain": 1.0,
+    "offset": 0.0,
+    "clamp": "on"
+   },
+   "x": 200,
+   "y": 560
+  },
+  {
+   "id": "lg",
+   "type": "fx.lowpass",
+   "p": {
+    "tau": 60
+   },
+   "x": 390,
+   "y": 560
+  },
+  {
+   "id": "o5",
+   "type": "out.ch",
+   "p": {
+    "ch": 6,
+    "label": "gripper",
+    "min": 819,
+    "max": 2293
+   },
+   "x": 800,
+   "y": 560
+  },
+  {
+   "id": "ke",
+   "type": "in.knob",
+   "p": {
+    "name": "Left Y extend",
+    "bind": "axis 2",
+    "value": 0.5
+   },
+   "x": 12,
+   "y": 120
+  },
+  {
+   "id": "sl",
+   "type": "fx.scale",
+   "p": {
+    "gain": 0.4084,
+    "offset": 0.2612,
+    "clamp": "on"
+   },
+   "x": 200,
+   "y": 120
+  },
+  {
+   "id": "fl",
+   "type": "fx.follow",
+   "p": {
+    "freq": 2.2,
+    "zeta": 0.5
+   },
+   "x": 390,
+   "y": 120
+  },
+  {
+   "id": "o1",
+   "type": "out.ch",
+   "p": {
+    "ch": 2,
+    "label": "lift",
+    "min": 0,
+    "max": 4095
+   },
+   "x": 800,
+   "y": 120
+  },
+  {
+   "id": "se",
+   "type": "fx.scale",
+   "p": {
+    "gain": -0.464,
+    "offset": 0.6974,
+    "clamp": "on"
+   },
+   "x": 200,
+   "y": 230
+  },
+  {
+   "id": "fe",
+   "type": "fx.follow",
+   "p": {
+    "freq": 2.2,
+    "zeta": 0.5
+   },
+   "x": 390,
+   "y": 230
+  },
+  {
+   "id": "o2",
+   "type": "out.ch",
+   "p": {
+    "ch": 3,
+    "label": "elbow",
+    "min": 0,
+    "max": 4095
+   },
+   "x": 800,
+   "y": 230
+  },
+  {
+   "id": "kg",
+   "type": "in.knob",
+   "p": {
+    "name": "SC grip",
+    "bind": "axis 4",
+    "value": 0.5
+   },
+   "x": 12,
+   "y": 560
+  }
+ ],
+ "wires": [
+  [
+   "kp.out",
+   "sp.in"
+  ],
+  [
+   "sp.out",
+   "lp.in"
+  ],
+  [
+   "lp.out",
+   "o0.in"
+  ],
+  [
+   "ke.out",
+   "sl.in"
+  ],
+  [
+   "sl.out",
+   "fl.in"
+  ],
+  [
+   "fl.out",
+   "o1.in"
+  ],
+  [
+   "ke.out",
+   "se.in"
+  ],
+  [
+   "se.out",
+   "fe.in"
+  ],
+  [
+   "fe.out",
+   "o2.in"
+  ],
+  [
+   "kw.out",
+   "sw.in"
+  ],
+  [
+   "sw.out",
+   "lw.in"
+  ],
+  [
+   "lw.out",
+   "o3.in"
+  ],
+  [
+   "kr.out",
+   "sr.in"
+  ],
+  [
+   "sr.out",
+   "lr.in"
+  ],
+  [
+   "lr.out",
+   "o4.in"
+  ],
+  [
+   "kg.out",
+   "sg.in"
+  ],
+  [
+   "sg.out",
+   "lg.in"
+  ],
+  [
+   "lg.out",
+   "o5.in"
+  ]
+ ]
+}

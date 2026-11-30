@@ -1,0 +1,132 @@
+#pragma once
+// ---------------------------------------------------------------------------
+// Anim::Panel — control-panel profiles (MIDI controllers and USB-HID devices).
+// Pure logic, no Arduino calls; unit-tested on the host.
+//
+// A profile is a small text file (built in, or /panels/NAME.map on the SD card):
+//
+//   panel,Korg nanoKONTROL2          name shown on the display
+//   kind,midi                        midi | hid
+//   usb,0944,0117                    VID,PID (hex) for auto-detect, may repeat
+//   chan,0                           MIDI channel to listen on (0 = any); also used for output
+//   deadzone,2500                    HID axis dead-zone for 'rate' rules (0..32767)
+//   init,cc,127,0                    message sent when the panel connects: cc|pc|note,num,val
+//
+//   in,<src>,<num>,<action>[,<arg>[,<opts...>]]      input rule
+//     src    : cc | note | pb | axis | btn
+//     action : val   arg=ch          absolute control -> channel value (0..127 or axis range)
+//              rel   arg=ch          endless encoder -> relative move; opts: abs|bin|sign|twos, <units per tick>
+//              rate  arg=ch          axis = velocity (stick/SpaceMouse); opts: <units per second>, inv, uni
+//              knob  arg=ch          value = per-channel offset
+//              arm|mute|solo arg=ch  toggle on press
+//              armall                arm / disarm every channel that has a target
+//              play playtoggle stop rec rectoggle loop home teach stepf stepb
+//              jog   (relative)      jog wheel moves the playhead; opts: abs|bin|sign|twos, <ms per tick>
+//              scrub (absolute)      fader = playhead position over the take
+//              gain  (absolute)      master fader = servo gain / torque limit; works in every state (stop, play, rec, teach)
+//
+//   ochan,<1..16>   channel used for out/init messages (default: chan, else 1)
+//   out,<cc|note>,<num>,<what>[,<arg>[,<lo>[,<hi>]]]  feedback (LEDs, encoder rings, motor faders)
+//     what   : pos(ch) arm(ch) mute(ch) solo(ch) play stop rec loop teach   (use '-' as arg when not needed)
+//     value sent = <hi> when on / <lo> when off;  for 'pos' lo..hi spans the whole 0..4095 range
+//
+// '#' starts a comment.  Unknown lines are counted in errors() and ignored.
+// ---------------------------------------------------------------------------
+#include "anim_take.h"
+#include <stdint.h>
+#include <stddef.h>
+
+namespace Anim {
+
+enum class Src : uint8_t { Cc, Note, Pb, Axis, Btn };
+enum class Act : uint8_t { None, Val, Rel, Rate, Knob, Arm, Mute, Solo, ArmAll, Play, PlayToggle, Stop, Rec, RecToggle,
+                           Loop, Home, Teach, StepF, StepB, Jog, Scrub, Gain, Limp };
+enum class RelMode : uint8_t { Abs, Bin, Sign, Twos };
+enum class What : uint8_t { Pos, Arm, Mute, Solo, Play, Stop, Rec, Loop, Teach };
+
+struct PanelState {
+  uint16_t val[CH] = {0};
+  bool arm[CH] = {false}, mute[CH] = {false}, solo[CH] = {false};
+  bool playing = false, recording = false, loop = false, teach = false;
+};
+
+struct PanelHost {
+  virtual ~PanelHost() {}
+  virtual void setValue(int ch, int v12) = 0;
+  virtual void nudge(int ch, int delta12) = 0;
+  virtual void setKnob(int ch, int v7) = 0;
+  virtual void toggle(Act what, int ch) = 0;        // Arm | Mute | Solo
+  virtual void armAll() = 0;
+  virtual void transport(Act a) = 0;                // Play PlayToggle Stop Rec RecToggle Loop Home Teach
+  virtual void step(int dir) = 0;
+  virtual void jog(int ms) = 0;
+  virtual void scrub(int v12) = 0;
+  virtual void gain(int permille) = 0;              // master gain 0..1000 (servo torque limit), always live
+  virtual void limp(bool on) {}                     // power-off switch: all servo joints limp while on (same state as Teach)
+};
+
+typedef bool (*SendFn)(void* ctx, const uint8_t* msg, uint8_t len);      // false = queue full, try again later
+
+class Panel {
+public:
+  static constexpr int MAX_IN = 200, MAX_OUT = 100, MAX_INIT = 12, MAX_USB = 6, NAME_N = 28;
+
+  bool parse(const char* text, size_t len);           // replaces the current profile; true if it has at least one rule
+  void clear();
+
+  const char* name() const { return _name; }
+  bool isHid() const { return _hid; }
+  const char* mapName() const { return _map; }          // "map,<name>" line: graph (SD /maps or built-in) that goes with this panel; "" = plain 1:1 panel
+  bool matches(uint16_t vid, uint16_t pid) const;
+  int  usbCount() const { return _nUsb; }
+  uint16_t usbVid(int i) const { return _usb[i].vid; }
+  uint16_t usbPid(int i) const { return _usb[i].pid; }
+  int  inCount() const { return _nIn; }
+  int  outCount() const { return _nOut; }
+  int  errors() const { return _errors; }
+  int  errLine() const { return _errLine; }            // 1-based line number of the first rejected line (0 = none)
+  const char* errText() const { return _errText; }
+
+  // --- input ---
+  void onMidi(uint8_t status, uint8_t d1, uint8_t d2, PanelHost& h);
+  void onAxis(int idx, int16_t v);
+  void onButton(int idx, bool pressed, PanelHost& h);
+  void tick(uint32_t dtMs, PanelHost& h);             // integrates 'rate' axes
+
+  // --- output ---
+  void sendInit(SendFn send, void* ctx) const;
+  void feedback(const PanelState& s, SendFn send, void* ctx, bool force);
+
+private:
+  struct InRule { Src src; uint8_t act; uint8_t arg; uint8_t rm; bool inv, uni; uint16_t num; int16_t p1; int16_t last; float acc; };
+  struct OutRule { bool isNote; uint8_t what; uint8_t arg; uint8_t lo, hi; uint16_t num; int16_t sent; };
+  struct Init { uint8_t type; uint8_t num, val; };
+  struct Usb { uint16_t vid, pid; };
+
+  char    _name[NAME_N] = "";
+  bool    _hid = false;
+  char    _map[24] = "";
+  uint8_t _chan = 0, _ochan = 0;
+  int16_t _deadzone = 2500;
+  InRule  _in[MAX_IN];  int _nIn = 0;
+  OutRule _out[MAX_OUT]; int _nOut = 0;
+  Init    _init[MAX_INIT]; int _nInit = 0;
+  Usb     _usb[MAX_USB]; int _nUsb = 0;
+  int16_t _axis[8] = {0};
+  uint8_t _seen = 0;                                  // axes that have reported at least once
+  int     _errors = 0, _errLine = 0;
+  char    _errText[40] = "";
+
+  void apply(InRule& r, int val, bool isPress, PanelHost& h);
+  int  decodeRel(InRule& r, int val);
+  bool parseLine(char* line);
+};
+
+struct BuiltinProfile { const char* name; const char* text; };
+extern const BuiltinProfile BUILTIN_PROFILES[];
+extern const int BUILTIN_PROFILE_COUNT;
+struct BuiltinMap { const char* name; const char* text; };   // mapping graphs shipped in the firmware (used when /maps/<name>.json is not on the card)
+extern const BuiltinMap BUILTIN_MAPS[];
+extern const int BUILTIN_MAP_COUNT;
+
+} // namespace Anim

@@ -1,0 +1,15 @@
+# SpaceMouse, inverse kinematics (default): the cap position is the target of the gripper, not a speed.
+# The graph 'spacemouse-ik' (built in; /maps/spacemouse-ik.json on the card wins) does the work:
+#   Tx pan, Ty reach, Tz height, Rx wrist, Rz roll, Ry gripper.  Cap released = centre pose.
+# Two buttons: play/stop and record.
+panel,SpaceMouse IK
+kind,hid
+map,spacemouse-ik
+usb,256f,c635
+usb,256f,c631
+usb,256f,c632
+usb,256f,c633
+usb,256f,c636
+usb,046d,c628
+in,btn,0,playtoggle
+in,btn,1,rectoggle

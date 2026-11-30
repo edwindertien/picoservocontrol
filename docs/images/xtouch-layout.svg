@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 430" width="900" height="430" role="img" aria-label="X-Touch Mini layout">
+<defs><marker id="a" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto"><path d="M0,0 L9,3.5 L0,7 z" fill="#475569"/></marker></defs>
+<rect width="900" height="430" rx="10" fill="#f8fafc"/>
+<text xml:space="preserve" x="450" y="28" font-family="Helvetica, Arial, sans-serif" font-size="16" fill="#0f172a" text-anchor="middle" font-weight="bold">Behringer X-Touch Mini, layer A (standard mode) as used by the station</text>
+<rect x="30" y="50" width="840" height="360" rx="14" fill="#e2e8f0" stroke="#64748b" stroke-width="2"/>
+<circle cx="75" cy="105" r="24" fill="#f8fafc" stroke="#334155" stroke-width="2"/><line x1="75" y1="105" x2="75" y2="85" stroke="#334155" stroke-width="3"/>
+<text xml:space="preserve" x="75" y="150" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#0f172a" text-anchor="middle" font-weight="bold">ENC 1</text>
+<text xml:space="preserve" x="75" y="164" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle" font-weight="normal">CC 1</text>
+<text xml:space="preserve" x="75" y="176" font-family="Helvetica, Arial, sans-serif" font-size="9" fill="#475569" text-anchor="middle" font-weight="normal">push: solo 1</text>
+<rect x="51" y="196" width="48" height="26" rx="4" fill="#f1f5f9" stroke="#334155" stroke-width="1.5"/>
+<text xml:space="preserve" x="75" y="213" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#0f172a" text-anchor="middle" font-weight="normal">arm 1</text>
+<text xml:space="preserve" x="75" y="236" font-family="Menlo, Consolas, monospace" font-size="9" fill="#475569" text-anchor="middle" font-weight="normal">note 8</text>
+<circle cx="161" cy="105" r="24" fill="#f8fafc" stroke="#334155" stroke-width="2"/><line x1="161" y1="105" x2="161" y2="85" stroke="#334155" stroke-width="3"/>
+<text xml:space="preserve" x="161" y="150" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#0f172a" text-anchor="middle" font-weight="bold">ENC 2</text>
+<text xml:space="preserve" x="161" y="164" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle" font-weight="normal">CC 2</text>
+<text xml:space="preserve" x="161" y="176" font-family="Helvetica, Arial, sans-serif" font-size="9" fill="#475569" text-anchor="middle" font-weight="normal">push: solo 2</text>
+<rect x="137" y="196" width="48" height="26" rx="4" fill="#f1f5f9" stroke="#334155" stroke-width="1.5"/>
+<text xml:space="preserve" x="161" y="213" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#0f172a" text-anchor="middle" font-weight="normal">arm 2</text>
+<text xml:space="preserve" x="161" y="236" font-family="Menlo, Consolas, monospace" font-size="9" fill="#475569" text-anchor="middle" font-weight="normal">note 9</text>
+<circle cx="247" cy="105" r="24" fill="#f8fafc" stroke="#334155" stroke-width="2"/><line x1="247" y1="105" x2="247" y2="85" stroke="#334155" stroke-width="3"/>
+<text xml:space="preserve" x="247" y="150" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#0f172a" text-anchor="middle" font-weight="bold">ENC 3</text>
+<text xml:space="preserve" x="247" y="164" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle" font-weight="normal">CC 3</text>
+<text xml:space="preserve" x="247" y="176" font-family="Helvetica, Arial, sans-serif" font-size="9" fill="#475569" text-anchor="middle" font-weight="normal">push: solo 3</text>
+<rect x="223" y="196" width="48" height="26" rx="4" fill="#f1f5f9" stroke="#334155" stroke-width="1.5"/>
+<text xml:space="preserve" x="247" y="213" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#0f172a" text-anchor="middle" font-weight="normal">arm 3</text>
+<text xml:space="preserve" x="247" y="236" font-family="Menlo, Consolas, monospace" font-size="9" fill="#475569" text-anchor="middle" font-weight="normal">note 10</text>
+<circle cx="333" cy="105" r="24" fill="#f8fafc" stroke="#334155" stroke-width="2"/><line x1="333" y1="105" x2="333" y2="85" stroke="#334155" stroke-width="3"/>
+<text xml:space="preserve" x="333" y="150" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#0f172a" text-anchor="middle" font-weight="bold">ENC 4</text>
+<text xml:space="preserve" x="333" y="164" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle" font-weight="normal">CC 4</text>
+<text xml:space="preserve" x="333" y="176" font-family="Helvetica, Arial, sans-serif" font-size="9" fill="#475569" text-anchor="middle" font-weight="normal">push: solo 4</text>
+<rect x="309" y="196" width="48" height="26" rx="4" fill="#f1f5f9" stroke="#334155" stroke-width="1.5"/>
+<text xml:space="preserve" x="333" y="213" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#0f172a" text-anchor="middle" font-weight="normal">arm 4</text>
+<text xml:space="preserve" x="333" y="236" font-family="Menlo, Consolas, monospace" font-size="9" fill="#475569" text-anchor="middle" font-weight="normal">note 11</text>
+<circle cx="419" cy="105" r="24" fill="#f8fafc" stroke="#334155" stroke-width="2"/><line x1="419" y1="105" x2="419" y2="85" stroke="#334155" stroke-width="3"/>
+<text xml:space="preserve" x="419" y="150" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#0f172a" text-anchor="middle" font-weight="bold">ENC 5</text>
+<text xml:space="preserve" x="419" y="164" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle" font-weight="normal">CC 5</text>
+<text xml:space="preserve" x="419" y="176" font-family="Helvetica, Arial, sans-serif" font-size="9" fill="#475569" text-anchor="middle" font-weight="normal">push: solo 5</text>
+<rect x="395" y="196" width="48" height="26" rx="4" fill="#f1f5f9" stroke="#334155" stroke-width="1.5"/>
+<text xml:space="preserve" x="419" y="213" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#0f172a" text-anchor="middle" font-weight="normal">arm 5</text>
+<text xml:space="preserve" x="419" y="236" font-family="Menlo, Consolas, monospace" font-size="9" fill="#475569" text-anchor="middle" font-weight="normal">note 12</text>
+<circle cx="505" cy="105" r="24" fill="#f8fafc" stroke="#334155" stroke-width="2"/><line x1="505" y1="105" x2="505" y2="85" stroke="#334155" stroke-width="3"/>
+<text xml:space="preserve" x="505" y="150" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#0f172a" text-anchor="middle" font-weight="bold">ENC 6</text>
+<text xml:space="preserve" x="505" y="164" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle" font-weight="normal">CC 6</text>
+<text xml:space="preserve" x="505" y="176" font-family="Helvetica, Arial, sans-serif" font-size="9" fill="#475569" text-anchor="middle" font-weight="normal">push: solo 6</text>
+<rect x="481" y="196" width="48" height="26" rx="4" fill="#f1f5f9" stroke="#334155" stroke-width="1.5"/>
+<text xml:space="preserve" x="505" y="213" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#0f172a" text-anchor="middle" font-weight="normal">arm 6</text>
+<text xml:space="preserve" x="505" y="236" font-family="Menlo, Consolas, monospace" font-size="9" fill="#475569" text-anchor="middle" font-weight="normal">note 13</text>
+<circle cx="591" cy="105" r="24" fill="#f8fafc" stroke="#334155" stroke-width="2"/><line x1="591" y1="105" x2="591" y2="85" stroke="#334155" stroke-width="3"/>
+<text xml:space="preserve" x="591" y="150" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#0f172a" text-anchor="middle" font-weight="bold">ENC 7</text>
+<text xml:space="preserve" x="591" y="164" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle" font-weight="normal">CC 7</text>
+<text xml:space="preserve" x="591" y="176" font-family="Helvetica, Arial, sans-serif" font-size="9" fill="#475569" text-anchor="middle" font-weight="normal">push: solo 7</text>
+<rect x="567" y="196" width="48" height="26" rx="4" fill="#f1f5f9" stroke="#334155" stroke-width="1.5"/>
+<text xml:space="preserve" x="591" y="213" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#0f172a" text-anchor="middle" font-weight="normal">arm 7</text>
+<text xml:space="preserve" x="591" y="236" font-family="Menlo, Consolas, monospace" font-size="9" fill="#475569" text-anchor="middle" font-weight="normal">note 14</text>
+<circle cx="677" cy="105" r="24" fill="#f8fafc" stroke="#334155" stroke-width="2"/><line x1="677" y1="105" x2="677" y2="85" stroke="#334155" stroke-width="3"/>
+<text xml:space="preserve" x="677" y="150" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#0f172a" text-anchor="middle" font-weight="bold">ENC 8</text>
+<text xml:space="preserve" x="677" y="164" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle" font-weight="normal">CC 8</text>
+<text xml:space="preserve" x="677" y="176" font-family="Helvetica, Arial, sans-serif" font-size="9" fill="#475569" text-anchor="middle" font-weight="normal">push: solo 8</text>
+<rect x="653" y="196" width="48" height="26" rx="4" fill="#f1f5f9" stroke="#334155" stroke-width="1.5"/>
+<text xml:space="preserve" x="677" y="213" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#0f172a" text-anchor="middle" font-weight="normal">arm 8</text>
+<text xml:space="preserve" x="677" y="236" font-family="Menlo, Consolas, monospace" font-size="9" fill="#475569" text-anchor="middle" font-weight="normal">note 15</text>
+<rect x="51" y="262" width="48" height="26" rx="4" fill="#f1f5f9" stroke="#334155" stroke-width="1.5"/>
+<text xml:space="preserve" x="75" y="279" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#0f172a" text-anchor="middle" font-weight="normal">Home</text>
+<text xml:space="preserve" x="75" y="302" font-family="Menlo, Consolas, monospace" font-size="9" fill="#475569" text-anchor="middle" font-weight="normal">note 16</text>
+<rect x="137" y="262" width="48" height="26" rx="4" fill="#f1f5f9" stroke="#334155" stroke-width="1.5"/>
+<text xml:space="preserve" x="161" y="279" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#0f172a" text-anchor="middle" font-weight="normal">Teach</text>
+<text xml:space="preserve" x="161" y="302" font-family="Menlo, Consolas, monospace" font-size="9" fill="#475569" text-anchor="middle" font-weight="normal">note 17</text>
+<rect x="223" y="262" width="48" height="26" rx="4" fill="#f1f5f9" stroke="#334155" stroke-width="1.5"/>
+<text xml:space="preserve" x="247" y="279" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#0f172a" text-anchor="middle" font-weight="normal">Step &lt;</text>
+<text xml:space="preserve" x="247" y="302" font-family="Menlo, Consolas, monospace" font-size="9" fill="#475569" text-anchor="middle" font-weight="normal">note 18</text>
+<rect x="309" y="262" width="48" height="26" rx="4" fill="#f1f5f9" stroke="#334155" stroke-width="1.5"/>
+<text xml:space="preserve" x="333" y="279" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#0f172a" text-anchor="middle" font-weight="normal">Step &gt;</text>
+<text xml:space="preserve" x="333" y="302" font-family="Menlo, Consolas, monospace" font-size="9" fill="#475569" text-anchor="middle" font-weight="normal">note 19</text>
+<rect x="395" y="262" width="48" height="26" rx="4" fill="#f1f5f9" stroke="#334155" stroke-width="1.5"/>
+<text xml:space="preserve" x="419" y="279" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#0f172a" text-anchor="middle" font-weight="normal">Loop</text>
+<text xml:space="preserve" x="419" y="302" font-family="Menlo, Consolas, monospace" font-size="9" fill="#475569" text-anchor="middle" font-weight="normal">note 20</text>
+<rect x="481" y="262" width="48" height="26" rx="4" fill="#f1f5f9" stroke="#334155" stroke-width="1.5"/>
+<text xml:space="preserve" x="505" y="279" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#0f172a" text-anchor="middle" font-weight="normal">Stop</text>
+<text xml:space="preserve" x="505" y="302" font-family="Menlo, Consolas, monospace" font-size="9" fill="#475569" text-anchor="middle" font-weight="normal">note 21</text>
+<rect x="567" y="262" width="48" height="26" rx="4" fill="#f1f5f9" stroke="#334155" stroke-width="1.5"/>
+<text xml:space="preserve" x="591" y="279" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#0f172a" text-anchor="middle" font-weight="normal">Play</text>
+<text xml:space="preserve" x="591" y="302" font-family="Menlo, Consolas, monospace" font-size="9" fill="#475569" text-anchor="middle" font-weight="normal">note 22</text>
+<rect x="653" y="262" width="48" height="26" rx="4" fill="#f1f5f9" stroke="#334155" stroke-width="1.5"/>
+<text xml:space="preserve" x="677" y="279" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#0f172a" text-anchor="middle" font-weight="normal">Rec</text>
+<text xml:space="preserve" x="677" y="302" font-family="Menlo, Consolas, monospace" font-size="9" fill="#475569" text-anchor="middle" font-weight="normal">note 23</text>
+<rect x="768" y="86" width="70" height="150" rx="6" fill="#f8fafc" stroke="#334155" stroke-width="1.5"/>
+<rect x="792" y="100" width="22" height="24" rx="3" fill="#475569" stroke="#0f172a" stroke-width="1.5"/>
+<text xml:space="preserve" x="803" y="252" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#0f172a" text-anchor="middle" font-weight="bold">Fader: master gain (CC 9)</text>
+<text xml:space="preserve" x="450" y="330" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#334155" text-anchor="middle" font-weight="normal">Encoder n drives channel n (CC n, absolute). Rings and button LEDs follow the robot (MIDI channel 11).</text>
+<text xml:space="preserve" x="450" y="350" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#334155" text-anchor="middle" font-weight="normal">Top button row (notes 8-15): arm channel for recording.  Bottom row (notes 16-23): transport.</text>
+<text xml:space="preserve" x="450" y="370" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#92400e" text-anchor="middle" font-weight="normal">Layer B = channels 9-16 (encoder CC 11-18; numbers assumed, no LED feedback).</text>
+<text xml:space="preserve" x="450" y="392" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#64748b" text-anchor="middle" font-weight="normal">Layer A numbers verified on hardware; layer B and encoder push notes still to be confirmed.</text>
+</svg>

@@ -1,0 +1,23 @@
+# Logitech F310. Sticks drive joints as VELOCITY (hold = keep moving, release = stop); triggers drive channel 5.
+# Buttons (DirectInput numbering, 0-based): 0 X, 1 A, 2 B, 3 Y, 4 LB, 5 RB, 8 Back, 9 Start; hat = 12 up, 13 right, 14 down, 15 left.
+# XInput mode (C216) has the same stick axes but no analogue triggers, and its button order is UNVERIFIED - check with the monitor.
+panel,Logitech F310
+kind,hid
+usb,046d,c21d
+usb,046d,c216
+deadzone,3000
+in,axis,0,rate,1,1500            # left stick X   -> ch1 (shoulder pan)
+in,axis,1,rate,2,1500,inv        # left stick Y   -> ch2 (shoulder lift)
+in,axis,3,rate,3,1500,inv        # right stick Y  -> ch3 (elbow)
+in,axis,2,rate,4,1500            # right stick X  -> ch4 (wrist)
+in,axis,5,rate,5,1200,uni        # right trigger  -> ch5 up
+in,axis,4,rate,5,1200,uni,inv    # left trigger   -> ch5 down
+in,btn,1,playtoggle
+in,btn,2,stop
+in,btn,3,rectoggle
+in,btn,0,teach
+in,btn,4,stepb
+in,btn,5,stepf
+in,btn,8,home
+in,btn,9,armall
+in,btn,13,arm,6                  # hat right = toggle arm of ch6 (gripper)

@@ -1,0 +1,13 @@
+# SpaceMouse as speed control: 6 axes move ch1-6 (Tx Ty Tz Rx Ry Rz) while the cap is deflected.  Two buttons: play/stop and record.
+# Pick it by hand (Input > Panel); the plain 'SpaceMouse IK' profile is the one found automatically.
+panel,SpaceMouse speed
+kind,hid
+deadzone,1500
+in,axis,0,rate,1,1500
+in,axis,1,rate,2,1500,inv
+in,axis,2,rate,3,1500,inv
+in,axis,3,rate,4,1500
+in,axis,4,rate,5,1500
+in,axis,5,rate,6,1500
+in,btn,0,playtoggle
+in,btn,1,rectoggle

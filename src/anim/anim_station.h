@@ -1,0 +1,214 @@
+#pragma once
+#include <Arduino.h>
+#include "anim_engine.h"
+#include "anim_store.h"
+#include "anim_panel.h"
+#include "anim_robot.h"
+#include "anim_map.h"
+#include "anim_map_link.h"
+#include "anim_crsf.h"
+
+class OledUi;
+struct HostInputEvent;
+
+// ---------------------------------------------------------------------------
+// AnimStation — animation station on the Pico 2 W board.
+//
+//   panels   : any MIDI controller (USB host / USB device / TRS jack) or HID device, described by a profile
+//              (anim_panel.h); the profile also drives LEDs / encoder rings (bidirectional)
+//   outputs  : 16 channels -> PCA9685 RC servos and/or ST3215 bus servos (robot preset, anim_robot.h)
+//   teach    : on ST3215 channels an ARMED channel is released (torque off); REC then records the position you
+//              move the joint to by hand, and the panel's rings follow the arm
+//   storage  : takes on the micro-SD (/anim/*.csv, *.mid)
+// ---------------------------------------------------------------------------
+class Cli;
+class AnimStation : private Anim::PanelHost, private Anim::MapHost {
+  friend class Cli;
+  friend class AnimWeb;                                    // Wi-Fi page (anim_web.cpp)                                         // serial command line (app/cli.cpp)
+public:
+  void begin(bool oledOk);
+  void tick();                                              // every loop()
+  void onMidi(uint8_t status, uint8_t d1, uint8_t d2);      // any MIDI source (device port, TRS jack)
+  void onHostEvent(const HostInputEvent& e);                // USB-host MIDI / HID
+
+  void enterUi();
+  void leaveUi();
+  bool handleInput(int delta, bool shortPress, bool longPress);   // true => back to Home
+  void render(OledUi& ui);
+
+  void setMonitor(bool on) { _monSerial = on; }
+  void setFeedback(bool on) { _fbOn = on; if (on) _forceFb = true; }   // MIDI feedback to the panel (LED rings, buttons, faders)
+  bool feedback() const { return _fbOn; }
+  static uint32_t frameMs();  static uint32_t feedbackMs();
+  bool monitor() const { return _monSerial; }
+  bool pcaOk() const { return _pcaOk; }
+  bool diskMode(char* msg, size_t n);                       // SD card as USB drive on the PC (leave = reboot)
+  bool inDiskMode() const { return _disk; }
+  // ELRS / CRSF handset output (robot preset 'crsf'): station channels -> CRSF channels over the TTL / AX12 port (UART0 on GP16/GP17, direction buffer EN = GP22)
+  bool crsfOn() const { return _crsfOn; }
+  bool crsfSet(bool on, char* msg, size_t n);
+  void crsfSetRate(int hz) { _crsfHz = (uint16_t)(hz < 20 ? 20 : hz > 250 ? 250 : hz); }
+
+  // mapping graph (mapping.json from the editor): control inputs -> channels, with filters / IK / overlays
+  bool mapLoad(const char* name, char* msg, size_t n);      // /maps/<name>[.json] on the SD card
+  bool mapLoadText(const char* json, size_t len, const char* name, char* msg, size_t n);
+  void mapEnable(bool on) { if (on && !_map.active()) return; _mapOn = on; if (on) _map.reset(); }
+  bool mapOn() const { return _mapOn; }
+  void setRangeAuto(bool on) { _rangeAuto = on; }
+  bool rangeAuto() const { return _rangeAuto; }
+  Anim::MapLink& link() { return _link; }                   // machine-readable "map" protocol used by MapStudio (PC tool)
+  bool sdOk()  const { return _store.mounted(); }
+
+private:
+  enum class Screen : uint8_t { Files, Take, Monitor, Link, Disk, Net, Menu };
+  enum class Menu : uint8_t { Main, Input, Mapping, Output, System, Maps, Panels, Robots, Network };       // OLED setup menus (the take menu is only record / playback)
+  enum class MapSrc : uint8_t { None, Disk, Wifi, Serial, Other, Panel };               // where the running graph came from
+
+  Anim::Engine _eng;
+  Anim::Store  _store;
+  Anim::Robot  _robot;
+  int          _robotIdx = 0;
+  bool    _pcaOk = false, _servoIo = false, _teach = false, _stOnline = false, _trsStarted = false;
+  uint8_t _stErr = 0;
+  // joint range read back from the servos (ST3215 min / max angle limit registers): the channel's 0..4095 spans exactly this range,
+  // so a panel control's full travel = the joint's real range.  Only used where the robot config has no explicit lo/hi for the channel.
+  int16_t _rdLo[Anim::CH], _rdHi[Anim::CH];                 // -1 = not read / not usable
+  bool    _rangeAuto = true;
+  bool    _teachArmed = false;                              // teach mode armed the joints itself (and disarms them again when it ends)
+  Anim::ChanCfg eff(int c) const;                           // channel config with the read-back range applied
+  int8_t  _torque[Anim::CH];                                // -1 unknown, 0 off, 1 on
+  int     _gain = 1000;                                     // master gain 0..1000 permille -> servo torque limit
+  int16_t _gainSent[Anim::CH];                              // last value written per ST channel (-1 = must (re)send)
+  uint8_t _gainRR = 0;
+  bool    _monSerial = false;                               // CLI "midi mon": print every incoming message
+  bool    _pk[Anim::CH];                                    // waiting for the panel control to reach the servo (soft take-over)
+  uint32_t _lastFrame = 0, _lastFb = 0;
+  bool    _forceFb = true, _midiWasMounted = false, _fbOn = true;
+  uint32_t _fbRuns = 0, _fbRefresh = 0;                 // diagnostics: feedback periods run / last full refresh
+  uint32_t _fbSent = 0, _fbRefused = 0; uint8_t _fbLast[3] = {0,0,0};   // MIDI messages queued to the panel / refused (TX ring full) / last one
+  // CRSF output
+  bool     _crsfOn = false;
+  uint16_t _crsfHz = 100;
+  uint32_t _crsfNext = 0, _crsfFrames = 0, _crsfTxEnd = 0;
+  uint16_t _crsfCh[Anim::CRSF_NCH];                         // last frame sent (CRSF units)
+  Anim::CrsfRx _crsfRx;
+  void crsfService();
+  Anim::MapGraph _map;
+  static void   linkOut(const char* s, size_t n) { Serial.write((const uint8_t*)s, n); }
+  static size_t linkSpace() { return (size_t)Serial.availableForWrite(); }
+  Anim::MapLink _link{*this, &AnimStation::linkOut, &AnimStation::linkSpace};
+  // Anim::MapHost
+  Anim::MapGraph& graph() override { return _map; }
+  bool mapApply(const char* json, size_t len, const char* name, char* msg, size_t n) override { bool ok = mapLoadText(json, len, name, msg, n); if (ok) _mapSrc = MapSrc::Serial; return ok; }
+  bool mapEnabled() const override { return _mapOn; }
+  void mapSetEnabled(bool on) override { mapEnable(on); }
+  const char* mapName() const override { return _mapName; }
+  bool mapLoadFile(const char* name, char* msg, size_t n) override { return mapLoad(name, msg, n); }
+  bool mapWriteFile(const char* name, const char* text, char* msg, size_t n) override;
+  int  mapList(char names[][24], int max) override;
+  uint32_t nowMs() const override { return millis(); }
+  float mapOut(int c) const override { return (c >= 0 && c < Anim::CH) ? (float)_eng.out[c] / (float)Anim::VMAX : 0.0f; }
+  size_t robotJson(char* buf, size_t cap) override;
+  bool robotSelect(const char* name, char* msg, size_t n) override;
+  bool    _mapOn = false;
+  bool    _webChecked = false;                              // Wi-Fi auto-start is decided once, after USB host and TRS MIDI own their PIO state machines
+  char    _mapName[24] = "";
+  void mapEarly(uint32_t now);                              // graph blocks that do not depend on playback -> live input of the engine
+  void mapLate();                                           // blocks downstream of in.chan -> overlay on the engine output
+  void mapAutoload();
+  bool mapOwns(int ch) const { return _mapOn && _map.used(ch) && !_map.isLate(ch); }   // a live-stage graph output drives this channel
+
+  // ---- timing probe (CLI "lat"): panel event -> servo write, in microseconds
+  struct LatStat {
+    uint32_t n = 0, mn = 0xFFFFFFFFu, mx = 0; uint64_t sum = 0;
+    void add(uint32_t v) { ++n; sum += v; if (v < mn) mn = v; if (v > mx) mx = v; }
+  };
+  bool     _latOn = false, _latPending = false;
+  uint32_t _latEvtUs = 0, _latPickUs = 0, _latLastTick = 0, _latLastFrame = 0, _latCurEvt = 0;
+  LatStat  _latUsb, _latWait, _latWrite, _latTotal, _latLoop, _latPeriod, _latFbMsg;
+  uint32_t _latBin[6] = {0, 0, 0, 0, 0, 0};                 // total latency: <5, <10, <20, <30, <50, >=50 ms
+  void latMark(uint32_t evtUs);
+  void latReset();
+
+  // panels
+  struct ProfileRef { char name[Anim::Panel::NAME_N]; int8_t builtin; char file[24]; char map[24]; bool hid; uint8_t nUsb; uint16_t vid[4], pid[4]; };
+  ProfileRef   _prof[16];
+  int          _nProf = 0, _selProf = 0, _midiProf = -1, _hidProf = -1;
+  bool         _mapPanelHid = false;                         // the panel graph belongs to a HID panel (it only goes away when that kind of panel is replaced)
+  int          _pinMidi = -1, _pinHid = -1;                  // profile picked by hand, per kind
+  void applyPanelMap(int i);
+  Anim::Panel  _pm, _ph;                                    // active MIDI / HID panel
+  char         _mon[3][22];
+
+  // ui
+  Screen  _screen = Screen::Files;
+  int     _cursor = 0, _top = 0, _item = 0, _sel = 0;
+  bool    _confirmDelete = false;
+  int     _currentFile = -1;
+  char    _msg[22] = "";
+  uint32_t _msgUntil = 0;
+
+  void say(const char* m, uint32_t ms = 1500);
+  void monPush(const char* m);
+
+  // robot / outputs
+  void applyRobot(int idx, bool save);
+  void loadRobotCfg();
+  void stSetup();
+  void servoFrame(uint32_t now);
+  void writeOutputs();
+  bool hasSt(int ch) const { return _robot.ch[ch].tgt == Anim::Tgt::St; }
+  bool teachLocked(int ch) const;
+  void invalidatePickup();
+
+  // panels
+  void buildProfileList();
+  bool loadProfile(int i, bool manual = true);             // manual = chosen by a person (menu / CLI): later hot-plug auto-selection leaves that kind of panel alone
+  void autoSelect(int slot);
+  void panelFeedback(uint32_t now);
+  void pollTrsMidi();
+  static bool sendTrampoline(void* ctx, const uint8_t* m, uint8_t n);
+
+  // transport
+  void doPlay(); void doRec(); void doStop();
+  void autoSave();
+  void openFile(int idx);
+  void newTake();
+  void takeMenuClick();
+  int  itemCount() const { return 10; }
+  void itemText(int i, char* buf, size_t n) const;
+  void renderFiles(OledUi& ui);
+  void renderTake(OledUi& ui);
+  void renderMonitor(OledUi& ui);
+  void renderDisk(OledUi& ui);
+  void renderMenu(OledUi& ui);
+  Menu     _menu = Menu::Main;
+  int      _mcur[9] = {0, 0, 0, 0, 0, 0, 0, 0, 0};
+  MapSrc   _mapSrc = MapSrc::None;
+  char     _maps[12][24]; int _nMaps = 0;                     // /maps listing for the "load from disk" screen (panel-matching names first)
+  int      menuCount() const;
+  void     menuText(int i, char* b, size_t n) const;
+  bool     menuClick(int i);                                  // true = leave the station UI
+  void     openMenu(Menu m) { _menu = m; _screen = Screen::Menu; }
+  void     mapsScan();
+  static Menu menuParent(Menu m) { return m == Menu::Maps ? Menu::Mapping : m == Menu::Panels ? Menu::Input : m == Menu::Robots ? Menu::Output : Menu::Main; }
+  const char* mapSrcName() const;
+  bool _disk = false;
+  void renderLink(OledUi& ui);                              // picoRemote-style view: link quality, RSSI, sticks, switches, keypad
+  void crsfFollowPreset();                                  // CRSF robot selected -> output on; another robot -> off
+
+  // Anim::PanelHost
+  void setValue(int ch, int v12) override;
+  void nudge(int ch, int delta12) override;
+  void setKnob(int ch, int v7) override;
+  void toggle(Anim::Act what, int ch) override;
+  void armAll() override;
+  void transport(Anim::Act a) override;
+  void step(int dir) override;
+  void jog(int ms) override;
+  void scrub(int v12) override;
+  void gain(int permille) override;
+  void limp(bool on) override { if (on != _teach) transport(Anim::Act::Teach); }
+};
+
+extern AnimStation animStation;

@@ -1,0 +1,390 @@
+{
+ "format": "anim-mapping",
+ "version": 1,
+ "frameMs": 20,
+ "nodes": [
+  {
+   "id": "kp",
+   "type": "in.knob",
+   "p": {
+    "name": "Tx pan",
+    "bind": "axis 0",
+    "value": 0.5
+   },
+   "x": 12,
+   "y": 10
+  },
+  {
+   "id": "sp",
+   "type": "fx.scale",
+   "p": {
+    "gain": 1.6,
+    "offset": -0.3,
+    "clamp": "on"
+   },
+   "x": 200,
+   "y": 10
+  },
+  {
+   "id": "lp",
+   "type": "fx.lowpass",
+   "p": {
+    "tau": 80
+   },
+   "x": 390,
+   "y": 10
+  },
+  {
+   "id": "o0",
+   "type": "out.ch",
+   "p": {
+    "ch": 1,
+    "label": "pan",
+    "min": 745,
+    "max": 3351
+   },
+   "x": 800,
+   "y": 10
+  },
+  {
+   "id": "kx",
+   "type": "in.knob",
+   "p": {
+    "name": "Ty reach",
+    "bind": "axis 1",
+    "value": 0.5
+   },
+   "x": 12,
+   "y": 120
+  },
+  {
+   "id": "sx",
+   "type": "fx.scale",
+   "p": {
+    "gain": -1.6,
+    "offset": 1.3,
+    "clamp": "on"
+   },
+   "x": 200,
+   "y": 120
+  },
+  {
+   "id": "fx",
+   "type": "fx.follow",
+   "p": {
+    "freq": 2.2,
+    "zeta": 0.5
+   },
+   "x": 390,
+   "y": 120
+  },
+  {
+   "id": "ky",
+   "type": "in.knob",
+   "p": {
+    "name": "Tz height",
+    "bind": "axis 2",
+    "value": 0.5
+   },
+   "x": 12,
+   "y": 230
+  },
+  {
+   "id": "sy",
+   "type": "fx.scale",
+   "p": {
+    "gain": -1.6,
+    "offset": 1.4,
+    "clamp": "on"
+   },
+   "x": 200,
+   "y": 230
+  },
+  {
+   "id": "fy",
+   "type": "fx.follow",
+   "p": {
+    "freq": 2.2,
+    "zeta": 0.5
+   },
+   "x": 390,
+   "y": 230
+  },
+  {
+   "id": "ik",
+   "type": "kin.ik2",
+   "p": {
+    "l1": 0.86,
+    "l2": 1,
+    "elbow": "down"
+   },
+   "x": 580,
+   "y": 170
+  },
+  {
+   "id": "s1",
+   "type": "fx.scale",
+   "p": {
+    "gain": -1,
+    "offset": 1,
+    "clamp": "on"
+   },
+   "x": 660,
+   "y": 120
+  },
+  {
+   "id": "s2",
+   "type": "fx.scale",
+   "p": {
+    "gain": -1,
+    "offset": 0.75,
+    "clamp": "on"
+   },
+   "x": 660,
+   "y": 230
+  },
+  {
+   "id": "o1",
+   "type": "out.ch",
+   "p": {
+    "ch": 2,
+    "label": "lift",
+    "min": 0,
+    "max": 4095
+   },
+   "x": 800,
+   "y": 120
+  },
+  {
+   "id": "o2",
+   "type": "out.ch",
+   "p": {
+    "ch": 3,
+    "label": "elbow",
+    "min": 0,
+    "max": 4095
+   },
+   "x": 800,
+   "y": 230
+  },
+  {
+   "id": "kw",
+   "type": "in.knob",
+   "p": {
+    "name": "Rx wrist",
+    "bind": "axis 3",
+    "value": 0.5
+   },
+   "x": 12,
+   "y": 340
+  },
+  {
+   "id": "sw",
+   "type": "fx.scale",
+   "p": {
+    "gain": 1.6,
+    "offset": -0.3,
+    "clamp": "on"
+   },
+   "x": 200,
+   "y": 340
+  },
+  {
+   "id": "lw",
+   "type": "fx.lowpass",
+   "p": {
+    "tau": 80
+   },
+   "x": 390,
+   "y": 340
+  },
+  {
+   "id": "o3",
+   "type": "out.ch",
+   "p": {
+    "ch": 4,
+    "label": "wrist",
+    "min": 0,
+    "max": 4095
+   },
+   "x": 800,
+   "y": 340
+  },
+  {
+   "id": "kr",
+   "type": "in.knob",
+   "p": {
+    "name": "Rz roll",
+    "bind": "axis 5",
+    "value": 0.5
+   },
+   "x": 12,
+   "y": 450
+  },
+  {
+   "id": "sr",
+   "type": "fx.scale",
+   "p": {
+    "gain": 1.6,
+    "offset": -0.3,
+    "clamp": "on"
+   },
+   "x": 200,
+   "y": 450
+  },
+  {
+   "id": "lr",
+   "type": "fx.lowpass",
+   "p": {
+    "tau": 80
+   },
+   "x": 390,
+   "y": 450
+  },
+  {
+   "id": "o4",
+   "type": "out.ch",
+   "p": {
+    "ch": 5,
+    "label": "roll",
+    "min": 0,
+    "max": 4095
+   },
+   "x": 800,
+   "y": 450
+  },
+  {
+   "id": "kg",
+   "type": "in.knob",
+   "p": {
+    "name": "Ry grip",
+    "bind": "axis 4",
+    "value": 0.5
+   },
+   "x": 12,
+   "y": 560
+  },
+  {
+   "id": "sg",
+   "type": "fx.scale",
+   "p": {
+    "gain": 1.6,
+    "offset": -0.3,
+    "clamp": "on"
+   },
+   "x": 200,
+   "y": 560
+  },
+  {
+   "id": "lg",
+   "type": "fx.lowpass",
+   "p": {
+    "tau": 50
+   },
+   "x": 390,
+   "y": 560
+  },
+  {
+   "id": "o5",
+   "type": "out.ch",
+   "p": {
+    "ch": 6,
+    "label": "gripper",
+    "min": 819,
+    "max": 2293
+   },
+   "x": 800,
+   "y": 560
+  }
+ ],
+ "wires": [
+  [
+   "kp.out",
+   "sp.in"
+  ],
+  [
+   "sp.out",
+   "lp.in"
+  ],
+  [
+   "lp.out",
+   "o0.in"
+  ],
+  [
+   "kx.out",
+   "sx.in"
+  ],
+  [
+   "sx.out",
+   "fx.in"
+  ],
+  [
+   "ky.out",
+   "sy.in"
+  ],
+  [
+   "sy.out",
+   "fy.in"
+  ],
+  [
+   "fx.out",
+   "ik.x"
+  ],
+  [
+   "fy.out",
+   "ik.y"
+  ],
+  [
+   "ik.shoulder",
+   "s1.in"
+  ],
+  [
+   "ik.elbow",
+   "s2.in"
+  ],
+  [
+   "s1.out",
+   "o1.in"
+  ],
+  [
+   "s2.out",
+   "o2.in"
+  ],
+  [
+   "kw.out",
+   "sw.in"
+  ],
+  [
+   "sw.out",
+   "lw.in"
+  ],
+  [
+   "lw.out",
+   "o3.in"
+  ],
+  [
+   "kr.out",
+   "sr.in"
+  ],
+  [
+   "sr.out",
+   "lr.in"
+  ],
+  [
+   "lr.out",
+   "o4.in"
+  ],
+  [
+   "kg.out",
+   "sg.in"
+  ],
+  [
+   "sg.out",
+   "lg.in"
+  ],
+  [
+   "lg.out",
+   "o5.in"
+  ]
+ ]
+}

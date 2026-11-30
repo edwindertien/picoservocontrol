@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560" width="960" height="560" role="img" aria-label="System overview">
+<defs><marker id="a" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto"><path d="M0,0 L9,3.5 L0,7 z" fill="#475569"/></marker></defs>
+<rect width="960" height="560" rx="10" fill="#f8fafc"/>
+<text xml:space="preserve" x="480" y="28" font-family="Helvetica, Arial, sans-serif" font-size="17" fill="#0f172a" text-anchor="middle" font-weight="bold">Animation station: what talks to what</text>
+<text xml:space="preserve" x="130" y="58" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#64748b" text-anchor="middle" font-weight="bold">INPUTS</text>
+<text xml:space="preserve" x="480" y="58" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#64748b" text-anchor="middle" font-weight="bold">PICO 2 W (RP2350)</text>
+<text xml:space="preserve" x="830" y="58" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#64748b" text-anchor="middle" font-weight="bold">OUTPUTS</text>
+<rect x="20" y="70" width="220" height="64" rx="8" fill="#dbeafe" stroke="#3b82f6" stroke-width="1.5"/>
+<text xml:space="preserve" x="130" y="92" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#0f172a" text-anchor="middle" font-weight="bold">Control panel</text>
+<text xml:space="preserve" x="130" y="109" font-family="Helvetica, Arial, sans-serif" font-size="10.5" fill="#334155" text-anchor="middle" font-weight="normal">X-Touch Mini, nanoKONTROL2, MIDImix</text>
+<text xml:space="preserve" x="130" y="124" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#64748b" text-anchor="middle" font-weight="normal">USB-A host (PIO-USB)</text>
+<line x1="240" y1="102" x2="300" y2="102" stroke="#475569" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="20" y="144" width="220" height="64" rx="8" fill="#dbeafe" stroke="#3b82f6" stroke-width="1.5"/>
+<text xml:space="preserve" x="130" y="166" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#0f172a" text-anchor="middle" font-weight="bold">Gamepad / SpaceMouse / radio</text>
+<text xml:space="preserve" x="130" y="183" font-family="Helvetica, Arial, sans-serif" font-size="10.5" fill="#334155" text-anchor="middle" font-weight="normal">HID, profile-based</text>
+<text xml:space="preserve" x="130" y="198" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#64748b" text-anchor="middle" font-weight="normal">USB-A host</text>
+<line x1="240" y1="176" x2="300" y2="176" stroke="#475569" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="20" y="218" width="220" height="64" rx="8" fill="#dbeafe" stroke="#3b82f6" stroke-width="1.5"/>
+<text xml:space="preserve" x="130" y="240" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#0f172a" text-anchor="middle" font-weight="bold">MIDI IN (TRS) / USB-MIDI device</text>
+<text xml:space="preserve" x="130" y="257" font-family="Helvetica, Arial, sans-serif" font-size="10.5" fill="#334155" text-anchor="middle" font-weight="normal">DAW, keyboard, sequencer</text>
+<text xml:space="preserve" x="130" y="272" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#64748b" text-anchor="middle" font-weight="normal">GP3 / USB</text>
+<line x1="240" y1="250" x2="300" y2="250" stroke="#475569" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="20" y="292" width="220" height="64" rx="8" fill="#dbeafe" stroke="#3b82f6" stroke-width="1.5"/>
+<text xml:space="preserve" x="130" y="314" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#0f172a" text-anchor="middle" font-weight="bold">Encoder + OLED 128x32</text>
+<text xml:space="preserve" x="130" y="331" font-family="Helvetica, Arial, sans-serif" font-size="10.5" fill="#334155" text-anchor="middle" font-weight="normal">menu, take list, link view</text>
+<text xml:space="preserve" x="130" y="346" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#64748b" text-anchor="middle" font-weight="normal">GP26-28 / I2C0</text>
+<line x1="240" y1="324" x2="300" y2="324" stroke="#475569" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="20" y="366" width="220" height="64" rx="8" fill="#ede9fe" stroke="#8b5cf6" stroke-width="1.5"/>
+<text xml:space="preserve" x="130" y="388" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#0f172a" text-anchor="middle" font-weight="bold">Phone / PC browser</text>
+<text xml:space="preserve" x="130" y="405" font-family="Helvetica, Arial, sans-serif" font-size="10.5" fill="#334155" text-anchor="middle" font-weight="normal">mapping editor + 3D view</text>
+<text xml:space="preserve" x="130" y="420" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#64748b" text-anchor="middle" font-weight="normal">Wi-Fi access point</text>
+<line x1="240" y1="398" x2="300" y2="398" stroke="#475569" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="20" y="440" width="220" height="64" rx="8" fill="#ede9fe" stroke="#8b5cf6" stroke-width="1.5"/>
+<text xml:space="preserve" x="130" y="462" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#0f172a" text-anchor="middle" font-weight="bold">PC (MapStudio, terminal)</text>
+<text xml:space="preserve" x="130" y="479" font-family="Helvetica, Arial, sans-serif" font-size="10.5" fill="#334155" text-anchor="middle" font-weight="normal">mapping editor + CLI</text>
+<text xml:space="preserve" x="130" y="494" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#64748b" text-anchor="middle" font-weight="normal">USB serial</text>
+<line x1="240" y1="472" x2="300" y2="472" stroke="#475569" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="300" y="70" width="360" height="444" rx="12" fill="#ffffff" stroke="#94a3b8" stroke-width="2"/>
+<rect x="320" y="86" width="320" height="56" rx="8" fill="#fef9c3" stroke="#ca8a04" stroke-width="1.5"/>
+<text xml:space="preserve" x="480" y="108" font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#0f172a" text-anchor="middle" font-weight="bold">Panel profile (.map)</text>
+<text xml:space="preserve" x="480" y="126" font-family="Helvetica, Arial, sans-serif" font-size="10.5" fill="#334155" text-anchor="middle" font-weight="normal">buttons / CCs / notes -&gt; actions, channels</text>
+<line x1="480" y1="142" x2="480" y2="158" stroke="#475569" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="320" y="158" width="320" height="56" rx="8" fill="#fde68a" stroke="#d97706" stroke-width="1.5"/>
+<text xml:space="preserve" x="480" y="180" font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#0f172a" text-anchor="middle" font-weight="bold">Mapping graph (JSON)</text>
+<text xml:space="preserve" x="480" y="198" font-family="Helvetica, Arial, sans-serif" font-size="10.5" fill="#334155" text-anchor="middle" font-weight="normal">knobs -&gt; filters -&gt; IK -&gt; channels (optional)</text>
+<line x1="480" y1="214" x2="480" y2="230" stroke="#475569" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="320" y="230" width="320" height="56" rx="8" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<text xml:space="preserve" x="480" y="252" font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#0f172a" text-anchor="middle" font-weight="bold">Engine: 16 channels x 12 bit</text>
+<text xml:space="preserve" x="480" y="270" font-family="Helvetica, Arial, sans-serif" font-size="10.5" fill="#334155" text-anchor="middle" font-weight="normal">record / play / loop / teach, 20 ms frame</text>
+<line x1="480" y1="286" x2="480" y2="302" stroke="#475569" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="320" y="302" width="320" height="56" rx="8" fill="#fee2e2" stroke="#dc2626" stroke-width="1.5"/>
+<text xml:space="preserve" x="480" y="324" font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#0f172a" text-anchor="middle" font-weight="bold">Robot layer</text>
+<text xml:space="preserve" x="480" y="342" font-family="Helvetica, Arial, sans-serif" font-size="10.5" fill="#334155" text-anchor="middle" font-weight="normal">preset: RC8, SO-ARM, RC16, CRSF; ranges, IDs</text>
+<rect x="320" y="376" width="320" height="50" rx="8" fill="#f1f5f9" stroke="#64748b" stroke-width="1.5"/>
+<text xml:space="preserve" x="480" y="396" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#0f172a" text-anchor="middle" font-weight="bold">micro-SD: /anim takes, /maps, /panels, robot.cfg, wifi.txt</text>
+<text xml:space="preserve" x="480" y="413" font-family="Helvetica, Arial, sans-serif" font-size="10.5" fill="#334155" text-anchor="middle" font-weight="normal">CSV + MIDI takes, JSON mappings</text>
+<rect x="320" y="436" width="152" height="66" rx="8" fill="#ede9fe" stroke="#8b5cf6" stroke-width="1.5"/>
+<text xml:space="preserve" x="396" y="458" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">Wi-Fi AP + page</text>
+<text xml:space="preserve" x="396" y="475" font-family="Menlo, Consolas, monospace" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">192.168.42.1</text>
+<text xml:space="preserve" x="396" y="491" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">editor, 3D view</text>
+<rect x="488" y="436" width="152" height="66" rx="8" fill="#ede9fe" stroke="#8b5cf6" stroke-width="1.5"/>
+<text xml:space="preserve" x="564" y="458" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">USB serial CLI</text>
+<text xml:space="preserve" x="564" y="475" font-family="Menlo, Consolas, monospace" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">'map', 'wifi', 'disk'</text>
+<text xml:space="preserve" x="564" y="491" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">MapStudio link</text>
+<line x1="660" y1="102" x2="720" y2="102" stroke="#475569" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="720" y="70" width="220" height="64" rx="8" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<text xml:space="preserve" x="830" y="94" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#0f172a" text-anchor="middle" font-weight="bold">ST3215 / SC09 bus</text>
+<text xml:space="preserve" x="830" y="112" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">SO-ARM (6 joints), UART1 GP8/9</text>
+<line x1="660" y1="176" x2="720" y2="176" stroke="#475569" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="720" y="144" width="220" height="64" rx="8" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<text xml:space="preserve" x="830" y="168" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#0f172a" text-anchor="middle" font-weight="bold">PCA9685, 16 x RC servo</text>
+<text xml:space="preserve" x="830" y="186" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">I2C1 GP18/19, 50 Hz</text>
+<line x1="660" y1="250" x2="720" y2="250" stroke="#475569" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="720" y="218" width="220" height="64" rx="8" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5"/>
+<text xml:space="preserve" x="830" y="242" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#0f172a" text-anchor="middle" font-weight="bold">RS485 Dynamixel</text>
+<text xml:space="preserve" x="830" y="260" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">UART0 GP0/1 (bus present, not yet an output)</text>
+<line x1="660" y1="324" x2="720" y2="324" stroke="#475569" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="720" y="292" width="220" height="64" rx="8" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+<text xml:space="preserve" x="830" y="316" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#0f172a" text-anchor="middle" font-weight="bold">CRSF / ELRS module</text>
+<text xml:space="preserve" x="830" y="334" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">TTL port GP16/17 + EN GP22 (untested)</text>
+<line x1="660" y1="398" x2="720" y2="398" stroke="#475569" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="720" y="366" width="220" height="64" rx="8" fill="#dbeafe" stroke="#3b82f6" stroke-width="1.5"/>
+<text xml:space="preserve" x="830" y="390" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#0f172a" text-anchor="middle" font-weight="bold">Panel feedback</text>
+<text xml:space="preserve" x="830" y="408" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">LED rings + button LEDs follow the robot</text>
+<line x1="660" y1="472" x2="720" y2="472" stroke="#475569" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="720" y="440" width="220" height="64" rx="8" fill="#f1f5f9" stroke="#64748b" stroke-width="1.5"/>
+<text xml:space="preserve" x="830" y="464" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#0f172a" text-anchor="middle" font-weight="bold">USB disk (MSC)</text>
+<text xml:space="preserve" x="830" y="482" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">SD card as a drive on the PC, reboot to leave</text>
+</svg>

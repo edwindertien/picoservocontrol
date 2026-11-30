@@ -1,0 +1,20 @@
+# Korg nanoKONTROL Studio - TEMPLATE, the factory CC numbers were not available while writing this.
+# 1. Open Animation > MIDI monitor, press the transport keys / turn the jog wheel and read the numbers.
+# 2. Copy this file to /panels/nkstudio.map on the SD card and edit it.
+# Easiest: load the Studio's scene with the KORG KONTROL Editor so it matches the nanoKONTROL2 layout, then use that profile.
+panel,Korg nK Studio (template)
+kind,midi
+chan,0
+# jog wheel -> playhead, 40 ms per tick.  Pick the encoding that matches your scene (abs|bin|sign|twos):
+# in,cc,60,jog,-,bin,40
+# in,cc,41,play
+# in,cc,42,stop
+# in,cc,43,stepb
+# in,cc,44,stepf
+# in,cc,45,rec
+# in,cc,46,loop
+# in,cc,0,val,1
+# in,cc,1,val,2
+in,cc,41,play
+in,cc,42,stop
+in,cc,45,rec

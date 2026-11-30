@@ -1,0 +1,12 @@
+# BetaFPV (ELRS) radio as USB joystick, position control (the desklight layout).  The graph 'betafpv-arm' does the work:
+#   left stick   horizontal = joint 1 (pan)       vertical = joints 2+3 together: fully down = arm collapsed, up = both extend (3 opposite to 2)
+#   right stick  horizontal = wrist roll          vertical = wrist tilt ('head')
+#   SC (3-way) gripper closed / half / open     SB gain (torque limit) 30 / 65 / 100 %     SA (2-way) up = power off (joints limp)     SD free
+# USB axes (X Y Z Rx Ry Rz slider slider): 0 right-horizontal, 1 right-vertical, 2 left-vertical, 3 left-horizontal, 4 = SC, 5 = SB, 6 = SA (as seen on this radio).
+# If your radio is set up differently, change the axis numbers in the graph (Mapping > editor) and in the two lines below.
+panel,BetaFPV joystick
+kind,hid
+map,betafpv-arm
+usb,0483,572b
+in,axis,6,limp
+in,axis,5,gain,0,300
