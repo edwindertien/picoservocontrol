@@ -2,8 +2,8 @@
 
 **Record, play back and *map* servo motion with a hand controller. Made for animating puppets and cardboard creatures in workshops.**
 
-![The Servo Tester this firmware grew out of: Pico, Grove shield, encoder, OLED, Dynamixel servo](images/system.jpg)
-*The Servo Tester the firmware grew out of. The new board is shown in [section 1](#1-what-is-where).*
+![The picoservocontrol board: Pico 2 W, OLED, encoder, SD card and servo bus connectors](images/animation-station.jpg)
+*The picoservocontrol board with a Pico 2 W, OLED and encoder, in a DIN-rail housing.*
 
 A Raspberry Pi **Pico 2 W** on the *picoservocontrol* board turns a MIDI/USB control panel (Behringer X-Touch Mini, Korg nanoKONTROL2, gamepads, …) into movement of up to 16 channels of servos: SO-ARM100 (ST3215 bus servos), RC servos on a PCA9685, or a radio link (CRSF / ELRS). Movement is recorded as *takes* on a micro-SD card and can be played back, looped, muted, soloed and overdubbed channel by channel. An optional **mapping layer** (a small graph of blocks, edited in a browser) sits between panel and robot: reach points with inverse kinematics, smoothing, follow-through, breathing, and so on. The mapping editor is served by the Pico itself over its own Wi-Fi access point, so a phone or laptop is all you need.
 
@@ -48,10 +48,6 @@ The firmware grew out of the *Servo Tester* (ST3215 · SC09 · Dynamixel · RC P
 * **The robot layer** says which servo each channel drives. Four presets exist: `RC8`, `SO-ARM`, `RC16`, `CRSF`.
 * **The mapping layer** is optional. When a graph is loaded it can read panel controls and write channels, before or after the recording.
 * **The SD card** keeps takes, mappings, panel profiles and settings.
-
-The board:
-
-![The picoservocontrol board](docs/images/pcb.png)
 
 ## 2. Quick start
 
