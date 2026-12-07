@@ -49,6 +49,10 @@ The firmware grew out of the *Servo Tester* (ST3215 · SC09 · Dynamixel · RC P
 * **The mapping layer** is optional. When a graph is loaded it can read panel controls and write channels, before or after the recording.
 * **The SD card** keeps takes, mappings, panel profiles and settings.
 
+The board:
+
+![The picoservocontrol board](docs/images/pcb.png)
+
 ## 2. Quick start
 
 ### 2.1 What you need
@@ -109,6 +113,8 @@ If the board does not reboot into the bootloader by itself, hold BOOTSEL while p
 **Encoder rules, everywhere:** turn = move, **click = select**, **long press = back**. A *Back* row at the end of a list does the same as a long press. Choosing a device or file is always: click the item, turn to the entry, click to select. Servo-output and panels stay live while you move through the menus.
 
 ### 3.1 Main menu (the home screen)
+
+![The main menu on the OLED display](images/menu.jpg)
 
 The main menu doubles as a status overview:
 
