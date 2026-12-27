@@ -23,18 +23,21 @@
 //                    (127 on one press, 0 on the next), so every message counts as a press
 //              armall                arm / disarm every channel that has a target
 //              play playtoggle stop rec rectoggle loop home teach stepf stepb
+//              stophome              stop; pressed again on a stopped station = home (for a panel without a home button)
 //              torque                servo torque on / off (toggle): off releases every bus-servo joint, armed or not, and stops playback
 //              jog   (relative)      jog wheel moves the playhead; opts: abs|bin|sign|twos, <ms per tick>
 //              scrub (absolute)      fader = playhead position over the take
 //              gain  (absolute)      master fader = servo gain / torque limit; works in every state (stop, play, rec, teach)
 //
 //   motor,<cc>,<touch cc>,<ch|gain>  motor fader: follows the channel (or the gain) while nobody touches it.  Its CC only counts while
-//                    <touch cc> is on (>= 64), so the motor's own movement can never drive a servo
+//                    <touch cc> is on (>= 64), so the motor's own movement can never drive a servo.
+//                    '-' as touch cc = fader without touch sensing (BCF2000): it counts as held until 0.5 s after its last value.
+//                    Only for a panel that does not report the motor's own movement
 //
 //   ochan,<1..16>[,<note ch>]   channel used for out/init/motor messages (default: chan, else 1); notes (button LEDs) can have their own
 //   out,<cc|note>,<num>,<what>[,<arg>[,<lo>[,<hi>]]]  feedback (LEDs, encoder rings, motor faders)
-//     what   : pos(ch) arm(ch) mute(ch) solo(ch) play stop rec loop teach torque   (use '-' as arg when not needed)
-//     value sent = <hi> when on / <lo> when off;  for 'pos' lo..hi spans the whole 0..4095 range
+//     what   : pos(ch) arm(ch) mute(ch) solo(ch) play stop rec loop teach torque gain home (= moving to the start position)   (use '-' as arg when not needed)
+//     value sent = <hi> when on / <lo> when off;  for 'pos' and 'gain' lo..hi spans the whole range
 //
 // '#' starts a comment.  Unknown lines are counted in errors() and ignored.
 // ---------------------------------------------------------------------------
@@ -46,15 +49,15 @@ namespace Anim {
 
 enum class Src : uint8_t { Cc, Note, Pb, Axis, Btn };
 enum class Act : uint8_t { None, Val, Rel, Rate, Knob, Arm, Mute, Solo, ArmAll, Play, PlayToggle, Stop, Rec, RecToggle,
-                           Loop, Home, Teach, StepF, StepB, Jog, Scrub, Gain, Limp, Torque };
+                           Loop, Home, Teach, StepF, StepB, Jog, Scrub, Gain, Limp, Torque, StopHome };
 enum class RelMode : uint8_t { Abs, Bin, Sign, Twos };
-enum class What : uint8_t { Pos, Arm, Mute, Solo, Play, Stop, Rec, Loop, Teach, Torque };
+enum class What : uint8_t { Pos, Arm, Mute, Solo, Play, Stop, Rec, Loop, Teach, Torque, Gain, Home };
 
 constexpr int MAX_MOTOR = 10;
 struct PanelState {
   uint16_t val[CH] = {0};
   bool arm[CH] = {false}, mute[CH] = {false}, solo[CH] = {false};
-  bool playing = false, recording = false, loop = false, teach = false, torque = true;
+  bool playing = false, recording = false, loop = false, teach = false, torque = true, homing = false;
   uint16_t gain = 1000;                             // permille
   int16_t  motor[MAX_MOTOR] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1};   // 0..4095 = position for motor fader i instead of its channel (-1 = follow the channel)
 };
@@ -66,7 +69,7 @@ struct PanelHost {
   virtual void setKnob(int ch, int v7) = 0;
   virtual void toggle(Act what, int ch) = 0;        // Arm | Mute | Solo
   virtual void armAll() = 0;
-  virtual void transport(Act a) = 0;                // Play PlayToggle Stop Rec RecToggle Loop Home Teach Torque
+  virtual void transport(Act a) = 0;                // Play PlayToggle Stop Rec RecToggle Loop Home Teach Torque StopHome
   virtual void step(int dir) = 0;
   virtual void jog(int ms) = 0;
   virtual void scrub(int v12) = 0;
@@ -111,7 +114,7 @@ public:
   int  initCount() const { return _nInit; }
   bool sendInit(int i, SendFn send, void* ctx) const; // message i; the host spaces them out (a panel needs time for a layer or mode change)
   void feedback(const PanelState& s, SendFn send, void* ctx, bool force);
-  void resync() { for (int i = 0; i < _nMotor; ++i) { _motor[i].touched = false; _motor[i].sent = -1; } }   // panel (re)connected: send every fader position again
+  void resync() { for (int i = 0; i < _nMotor; ++i) { _motor[i].touched = false; _motor[i].hold = _motor[i].echo = 0; _motor[i].sent = -1; } }   // panel (re)connected: send every fader position again
   int  motorCount() const { return _nMotor; }
   uint8_t motorCc(int i) const { return _motor[i].cc; }
   uint8_t motorCh(int i) const { return _motor[i].ch; }  // 1-based channel, 0 = gain
@@ -120,7 +123,8 @@ private:
   struct InRule { Src src; uint8_t act; uint8_t arg; uint8_t rm; bool inv, uni, tog; uint16_t num; int16_t p1; int16_t last; float acc; };
   struct OutRule { bool isNote; uint8_t what; uint8_t arg; uint8_t lo, hi; uint16_t num; int16_t sent; };
   struct Init { uint8_t type; uint8_t num, val; };
-  struct Motor { uint8_t cc, touchCc, ch; bool touched; int16_t sent; };   // ch 0 = gain
+  struct Motor { uint8_t cc, touchCc, ch; bool touched; int16_t sent; bool noTouch; uint8_t hold, echo; };   // ch 0 = gain; hold / echo count feedback periods (40 ms)
+  static constexpr uint8_t HOLD_N = 13, ECHO_N = 5;
   struct Usb { uint16_t vid, pid; };
 
   char    _name[NAME_N] = "";

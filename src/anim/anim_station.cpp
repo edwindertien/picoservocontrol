@@ -21,6 +21,8 @@ constexpr uint32_t FEEDBACK_MS     = 40;       // 25 Hz LED / ring refresh
 constexpr uint32_t STEP_MS         = 100;      // one step forward / back
 constexpr uint16_t ST_SPEED        = 2400;     // ST3215 speed while streaming positions (steps/s)
 constexpr uint8_t  ST_ACC          = 30;
+constexpr int      HOME_SPEED      = 800;      // move to the default position: animation steps/s of the joint with the longest way (0..4095), average
+constexpr int      HOME_GAIN       = 500;      // servo gain (permille) at most during the move of the Home button; afterwards, and from 0 when torque is switched on, +100 every 100 ms up to the gain setting
 constexpr int      PICKUP_WINDOW   = 160;      // soft take-over: panel control must come within 4 % of the servo
 
 Pca9685   pca(Wire1, HW::PCA_ADDR);
@@ -112,7 +114,7 @@ int AnimStation::stRead(int c) {
 
 void AnimStation::stSetup() {
   st3215Bus.setScsMode(false);
-  _stErr = 0; _noReply = 0; _linkAt = millis();
+  _stErr = 0; _noReply = 0; _linkAt = millis(); _homeMask = 0;
   if (!stLink()) { for (int c = 0; c < CH; ++c) { _torque[c] = -1; _gainSent[c] = -1; } invalidatePickup(); return; }   // no arm (yet): servoFrame() tries again
   for (int c = 0; c < CH; ++c) {                        // start from where the arm really is: no jump
     _torque[c] = -1; _gainSent[c] = -1; _rdLo[c] = _rdHi[c] = -1;
@@ -135,6 +137,9 @@ void AnimStation::servoFrame(uint32_t now) {
     for (int k = 0; k < CH; ++k) { _pollCh = (uint8_t)((_pollCh + 1) % CH); if (hasSt(_pollCh)) { if (!teachLocked(_pollCh)) stRead(_pollCh); break; } }
   }
   if (_noReply >= 6 && now - _linkAt >= 2000) { stSetup(); if (_stOnline && !_noReply) Serial.println(F("[servo] arm (re)connected")); }   // powered up later, or power-cycled: back at 1 Mbaud
+  if (_homeCap < 1000 && !_homeMask && !_torqueOff && now - _homeCapAt >= 100) { _homeCap += 100; _homeCapAt = now; }
+  if (_homeCap > 1000) _homeCap = 1000;
+  const int g = _gain < _homeCap ? _gain : _homeCap;
   for (int c = 0; c < CH; ++c) {                        // 1) hand-guided joints: read where the user moved them
     if (!hasSt(c)) continue;
     uint8_t id = _robot.ch[c].id;
@@ -146,6 +151,7 @@ void AnimStation::servoFrame(uint32_t now) {
     } else if (_torque[c] != 1) {                       // joint becomes stiff again: hold the CURRENT pose first, then engage
       int p = stRead(c);
       if (p >= 0) { st3215Bus.setPosition(id, p, ST_SPEED, ST_ACC); _eng.live[c] = rawToVal(eff(c), p); _eng.out[c] = _eng.live[c]; _pk[c] = true; }
+      if (_homeCap < 1000 && st3215Bus.setTorqueLimit(id, g)) _gainSent[c] = (int16_t)g;      // soft start: the limit must be low before the torque comes
       st3215Bus.torqueEnable(id, true); _torque[c] = 1;    // also without an answer: the arm must stay usable when only the replies are missing (it then goes to the commanded value)
     }
   }
@@ -153,10 +159,36 @@ void AnimStation::servoFrame(uint32_t now) {
   //    at most two servo writes per frame so a missing servo cannot stall the bus.
   for (int k = 0, sent = 0; k < CH && sent < 2; ++k) {
     int c = (_gainRR + k) % CH;
-    if (!hasSt(c) || _gainSent[c] == _gain) continue;
+    if (!hasSt(c) || _gainSent[c] == g) continue;
     ++sent; _gainRR = (uint8_t)((c + 1) % CH);
-    if (st3215Bus.setTorqueLimit(_robot.ch[c].id, _gain)) _gainSent[c] = (int16_t)_gain;
+    if (st3215Bus.setTorqueLimit(_robot.ch[c].id, g)) _gainSent[c] = (int16_t)g;
   }
+}
+
+// Home button: all joints go to the default position and arrive together.
+void AnimStation::startHome() {
+  _homeMask = 0; _homeBegun = false;
+  for (int c = 0; c < CH; ++c) if (hasSt(c) && !mapOwns(c)) _homeMask |= (uint16_t)(1u << c);
+  if (_homeMask) { _homeCap = HOME_GAIN; invalidatePickup(); }
+}
+
+void AnimStation::homeStep(uint32_t now) {
+  if (!_homeMask) return;
+  if (_eng.state() != Engine::State::Stop) { _homeMask = 0; return; }        // a take or a recording takes over
+  if (!_homeBegun) {                                    // servoFrame() has just read the real pose
+    int far = 0;
+    for (int c = 0; c < CH; ++c) if (_homeMask & (1u << c)) { _homeFrom[c] = _eng.live[c]; int d = abs((int)startVal(_robot, c) - (int)_eng.live[c]); if (d > far) far = d; }
+    _homeT0 = now; _homeMs = (uint32_t)far * 1000 / HOME_SPEED + 300; _homeBegun = true;
+  }
+  float t = (float)(now - _homeT0) / (float)_homeMs; if (t > 1) t = 1;
+  float s = t * t * (3 - 2 * t);                        // soft start and stop
+  for (int c = 0; c < CH; ++c) {
+    if (!(_homeMask & (1u << c))) continue;
+    if (teachLocked(c) || mapOwns(c)) { _homeMask &= (uint16_t)~(1u << c); continue; }
+    int from = _homeFrom[c], to = startVal(_robot, c);
+    _eng.setLive(c, (uint16_t)(from + (int)((float)(to - from) * s + (to >= from ? .5f : -.5f))), now);
+  }
+  if (t >= 1) _homeMask = 0;
 }
 
 void AnimStation::writeOutputs() {
@@ -426,7 +458,7 @@ void AnimStation::panelFeedback(uint32_t now) {
   if (_mapOn) for (int c = 0; c < CH; ++c) {            // channel without a servo: its ring shows the graph knob "cc c+1" (e.g. X-Touch 7 / 8 = IK reach / height)
     float k; if (_robot.ch[c].tgt == Tgt::Off && _map.knobValue(Anim::MapGraph::CC, (uint8_t)(c + 1), k)) s.val[c] = (uint16_t)(k * (float)VMAX + 0.5f);
   }
-  s.playing = _eng.state() == Engine::State::Play; s.recording = _eng.state() == Engine::State::Rec; s.loop = _eng.loop; s.teach = _teach; s.torque = !_torqueOff; s.gain = (uint16_t)_gain;
+  s.playing = _eng.state() == Engine::State::Play; s.recording = _eng.state() == Engine::State::Rec; s.loop = _eng.loop; s.teach = _teach; s.torque = !_torqueOff; s.homing = _homeMask != 0; s.gain = (uint16_t)_gain;
   if (_mapOn) for (int i = 0; i < _pm.motorCount(); ++i) {   // fader used as a knob by the graph: it stays where the hand left it
     int mc = _pm.motorCh(i) - 1;
     if (mc >= 0 && teachLocked(mc)) continue;             // limp joint: the fader shows where the hand puts the arm
@@ -526,11 +558,13 @@ void AnimStation::setValue(int ch, int v) {
     if (abs(v - cur) > PICKUP_WINDOW) return;
     _pk[ch] = false;
   }
+  _homeMask &= (uint16_t)~(1u << ch);                    // the hand takes this joint over
   _eng.setLive(ch, (uint16_t)v, millis());
 }
 
 void AnimStation::nudge(int ch, int d) {
   if (ch < 0 || ch >= CH || _robot.ch[ch].tgt == Tgt::Off || teachLocked(ch) || mapOwns(ch)) return;
+  _homeMask &= (uint16_t)~(1u << ch);
   int v = (int)_eng.live[ch] + d; if (v < 0) v = 0; if (v > VMAX) v = VMAX;
   _eng.setLive(ch, (uint16_t)v, millis());
 }
@@ -559,7 +593,16 @@ void AnimStation::transport(Act a) {
     case Act::Rec:        doRec(); break;
     case Act::RecToggle:  if (_eng.state() == Engine::State::Rec) doStop(); else doRec(); break;
     case Act::Loop:       _eng.loop = !_eng.loop; break;
-    case Act::Home:       _eng.stop(millis()); autoSave(); _eng.home(); invalidatePickup(); break;
+    case Act::StopHome:                                  // while playing, recording or moving home: stop.  Otherwise: home
+      if (_eng.state() != Engine::State::Stop || _homeMask) doStop(); else transport(Act::Home);
+      break;
+    case Act::Home:                                      // stop, rewind and retreat to the default position
+      _eng.stop(millis()); autoSave(); _eng.home(); invalidatePickup();
+      if (_torqueOff) { say("Torque is OFF"); break; }
+      if (_teach) { say("Teach is ON"); break; }
+      startHome();
+      if (_homeMask) say("Home > start pos", 2000);
+      break;
     case Act::Teach: {
       _teach = !_teach; for (int c = 0; c < CH; ++c) _torque[c] = -1;
       if (_teach) {                                      // joints are only released when armed: arm every servo joint if nothing is armed yet
@@ -579,6 +622,9 @@ void AnimStation::transport(Act a) {
       if (_eng.state() == Engine::State::Play) { _eng.stop(millis()); }   // never jump to a playing take when torque returns
       _torqueOff = !_torqueOff; for (int c = 0; c < CH; ++c) _torque[c] = -1;
       invalidatePickup();
+      _homeMask = 0;                                     // off: released at once, wherever the arm is
+      if (!_torqueOff) { _homeCap = 0; _homeCapAt = millis(); }                 // on: holds the pose it is in, strength from 0 up to the gain setting in at most 1 s
+      if (!_torqueOff && _eng.state() == Engine::State::Stop) _eng.home();      // playhead to the start: a scrubbed take must not pull the joints away
       say(_torqueOff ? "Torque OFF" : "Torque ON", 2000);
       break; }
     default: break;
@@ -607,6 +653,7 @@ void AnimStation::doRec() {
 
 void AnimStation::doStop() {
   Engine::State st = _eng.state();
+  _homeMask = 0;                                         // Stop also ends a move to the default position
   _eng.stop(millis());
   if (st == Engine::State::Stop) { _eng.home(); invalidatePickup(); }    // stop on a stopped station = rewind
   autoSave();
@@ -683,6 +730,7 @@ void AnimStation::tick() {
   uint32_t dt = now - _lastFrame; _lastFrame = now;
   if (_hidProf >= 0) _ph.tick(dt, *this);
   servoFrame(now);
+  homeStep(now);
   if (_mapOn) mapEarly(now);
   Engine::State before = _eng.state();
   _eng.tick(now);
@@ -715,6 +763,7 @@ void AnimStation::enterUi() {
 }
 
 void AnimStation::leaveUi() {
+  _homeMask = 0;
   _eng.stop(millis()); autoSave();
   for (int c = 0; c < CH; ++c) if (hasSt(c) && _servoIo) st3215Bus.setTorqueLimit(_robot.ch[c].id, 1000);   // other screens expect full torque
   for (int c = 0; c < CH; ++c) _gainSent[c] = -1;

@@ -178,8 +178,8 @@ The station reads a *profile* for each controller. Eleven are built in; more can
 | SpaceMouse, speed mode | SpaceMouse speed | untested |
 | Korg nanoKONTROL2 | Korg nanoKONTROL2 (default at start) | untested here |
 | Akai MIDImix | Akai MIDImix | untested |
-| Behringer X-Touch Compact | X-Touch Compact (4.4) | controls read correctly; automatic layer switch at start not tested yet |
-| Behringer BCF2000 | BCF2000 (preset 1, USB mode U-1) (4.4) | untested |
+| Behringer X-Touch Compact | X-Touch Compact (4.4) | tested with the SO-ARM: controls, layer switch at start, button LEDs, motor faders |
+| Behringer BCF2000 | BCF2000 (own preset, USB mode U-1) (4.4) | tested with the SO-ARM: faders, recording, playback |
 | Korg nanoKONTROL Studio | template | untested |
 | Logitech F310 gamepad | Logitech F310 | untested |
 
@@ -219,23 +219,32 @@ Modelled on the desk-light robot: the sticks give *positions*, not speeds.
 
 ### 4.4 X-Touch Compact and BCF2000
 
-| | X-Touch Compact (standard mode, layer A) | BCF2000 (preset 1) |
+![X-Touch Compact mapping](docs/images/panel-xtouch-compact.svg)
+
+![BCF2000 mapping](docs/images/panel-bcf2000.svg)
+
+The drawings (this one and the X-Touch Mini in 4.1) are made from the profiles in `sample/panels`: run `python3 tools/mkpanels.py` after changing one.
+
+| | X-Touch Compact (standard mode, layer A) | BCF2000 (preset `tools/bcf2000_preset.bcl`) |
 |---|---|---|
 | Channels 1–8 | faders | faders |
-| Channels 9–16 | the 8 encoders on the right | encoders, group 1 |
-| Master gain | master fader | – |
-| Servo torque on / off | button under the master fader (LED on = torque on) | – |
-| Arm | buttons under the faders (1–8), encoder push right (9–16) | upper row (1–8), lower row (9–16) |
+| Channels 9–16 | the 8 encoders on the right | encoders 1–7 = channels 9–15 (group 1) |
+| Master gain | master fader | encoder 8, ring shows the gain |
+| Servo torque on / off | button under the master fader (LED on = torque on) | upper row, button 8 (LED on = torque on) |
+| Arm | buttons under the faders (1–8), encoder push right (9–16) | upper row (1–7), lower row (9–16) |
 | Solo | second button row and encoder push left (1–8) | encoder push (9–16) |
 | Mute | first button row (1–8) | – |
-| Other | third button row free; transport buttons as printed (Stop twice = Home) | the four buttons lower right: Home, Loop, Play, Rec |
+| Other | third button row free; transport buttons as printed (Stop when already stopped = Home) | the four buttons lower right: Home, Loop, Play, Rec |
 
 * X-Touch Compact: the **motor faders follow the arm** (hand-teach, torque off, playback) and the gain. Touch a fader and its motor lets go; only a touched fader moves a servo. A fader that a mapping graph uses as a knob stays where you left it, except while its joint is limp.
-* BCF2000: the motor faders are input only.
+* X-Touch Compact on the **TRS MIDI input** instead of USB also controls the arm. The station has no MIDI output there, so motor faders, rings and LEDs do not follow. Without a USB panel the station starts with the first profile (nanoKONTROL2): after a restart, pick the Compact in the menu or type `panel use "X-Touch Compact"`.
+* BCF2000: the **motor faders follow the arm** too, but they have no touch sensing. A fader counts as held until half a second after its last movement; then the motor takes over. During playback a fader you hold still is pulled along.
+* BCF2000: load the preset once, from a Mac: `swift tools/bcf2000.swift load tools/bcf2000_preset.bcl 1`. It first saves the preset that is there to a file (load that file to put it back). **Apple Silicon Macs cannot send to a BCF2000 over USB**: set it to mode S-1 (EDIT + STORE, encoder 1), connect MIDI IN and OUT A to a USB-MIDI interface and add (part of) its port name as the last argument. Set it back to **U-1** for the station.
 * X-Touch Compact: after power-up the faders of layer A send only 0 and 127 until the layer has been switched once. The profile therefore switches to layer B and back when the panel connects (`init,pc` lines). If the faders still jump, press B, then A.
-* X-Touch Compact: the torque button releases every joint, armed or not: **hold the arm, it drops**. Torque on holds the pose the arm is in, unless a mapping graph drives the joint: then the arm goes to the graph's position.
+* The torque button (both panels) releases every joint at once, armed or not: **hold the arm, it drops**. Torque on **holds the pose the arm is in**: the strength rises from 0 to the gain setting within a second, so keep supporting the arm until it holds itself. It also rewinds a stopped take. Joints driven by a mapping graph go to the graph's position. To go to the default position, press Home; on the X-Touch Compact, which has no Home button, press Stop when the station is already stopped.
 * X-Touch Compact: rings, motors and the layer switch are sent on the panel's *Global Channel* (`ochan`), 2 in the profile; the button LEDs listen on channel 1, at the button's own note (`ochan,2,1`). If the rings do not react, find yours: `fb off`, then `midi out B0 1A 1B`, `midi out B1 1B 1B` … `midi out BF 29 1B`; the encoder ring that lights completely is the channel number.
-* BCF2000: the buttons are assumed to latch (factory setting). If one press switches twice, remove `,tog` from the button lines.
+* BCF2000: the buttons latch in this preset: 127 on one press, 0 on the next. The station counts every message as a press (`,tog`), keeps the real state itself and sends it back to the LED. The LED of the Home button is on while the arm moves to its default position.
+* **Home** (BCF2000, X-Touch Mini, Stop on a stopped X-Touch Compact, or `home` on the console) stops, saves, rewinds the take and moves the SO-ARM slowly to its default position ([11.3](#113-robot-configuration-animrobotcfg)) with at most 50 % gain; the gain setting itself does not change and comes back within a second after arriving. Stop, Play, Rec or torque off ends the move; a control that takes a joint over ends it for that joint. With torque off or Teach on it only rewinds.
 
 ## 5. Making a take
 
@@ -433,7 +442,7 @@ ch,3,st,3,1024,3072,0        channel, target, id [, lo, hi [, invert]]    target
 start,64,0,127,64,64,0         default position of channels 1, 2, ... in MIDI steps (0-127, 64 = middle)
 ```
 
-The default position is what the station and the motor faders show until something better is known: a measured arm position, a panel movement or a take. SO-ARM uses `64,0,127,64,64,0`. It does not move an arm that answers at start-up: the station then takes over the pose the arm is in.
+The default position is what the station and the motor faders show until something better is known: a measured arm position, a panel movement or a take. SO-ARM uses `64,0,127,64,64,0`. It does not move an arm that answers at start-up: the station then takes over the pose the arm is in. The Home button (or `home`) moves the arm there, slowly.
 
 `lo`/`hi` are the raw target range that the logical 0…4095 is mapped onto (ST3215 counts, PCA9685 ticks, or CRSF 172…1811). For `crsf` the id is the CRSF channel 0…15.
 
@@ -447,15 +456,16 @@ usb,1397,00b0             VID,PID in hex for auto-detect (may repeat)
 chan,0                    MIDI channel to listen on (0 = any)
 ochan,11[,1]              MIDI channel for output (feedback, init); default: chan, else 1. Second number: channel for notes (button LEDs)
 deadzone,2500             HID axis dead-zone for 'rate' rules
-motor,1,101,1             motor fader: value CC, touch CC, channel (or `gain`); its value only counts while touched
+motor,1,101,1             motor fader: value CC, touch CC, channel (or `gain`); its value only counts while touched. `-` as touch CC: no touch sensing, held until 0.5 s after its last value
 init,cc,127,0             message sent when the panel connects (cc, pc or note; 250 ms apart)
 
 in,<src>,<num>,<action>[,<arg>[,<opts>]]       src: cc | note | pb | axis | btn
    val ch · rel ch (opts abs|bin|sign|twos, units/tick) · rate ch (units/s, inv, uni) · knob ch
    any button action: opt `tog` = latching button (127, then 0 on the next press); `-` as ch when it has none
    arm|mute|solo ch · armall · play playtoggle stop rec rectoggle loop home teach torque stepf stepb
+   stophome = stop; pressed again when stopped: home (panel without a home button)
    jog · scrub · gain (axis ok; optional floor in permille) · limp (level: on at >= 64, axis: > 16000)
-out,<cc|note>,<num>,<what>[,<arg>[,<lo>[,<hi>]]]    feedback: pos(ch) arm(ch) mute(ch) solo(ch) play stop rec loop teach torque
+out,<cc|note>,<num>,<what>[,<arg>[,<lo>[,<hi>]]]    feedback: pos(ch) arm(ch) mute(ch) solo(ch) play stop rec loop teach torque gain home (on while moving to the default position)
 ```
 
 `#` starts a comment; unknown lines are counted and ignored (`panel check <name>` reports them).
@@ -640,7 +650,7 @@ Legend: ✅ verified on hardware · 🧪 PC-tested only · ☐ open. "Priority":
 | P6 | C | Korg nanoKONTROL2 (LEDs in External mode) | faders/knobs/buttons act; LEDs follow |
 | P7 | C | MIDImix, nanoKONTROL Studio | as profile |
 | P8 | C | Gamepad F310, BetaFPV joystick, SpaceMouse | axes drive channels (`rate`) with dead-zone |
-| P9 | C | TRS MIDI in (31250 baud) from a keyboard/sequencer | CCs reach channels; no USB panel needed |
+| P9 | C | TRS MIDI in (31250 baud) from a keyboard/sequencer | ✅ 2026-12-27: X-Touch Compact on the TRS input, not on USB, controls the SO-ARM |
 | P10 | C | USB-MIDI device mode against a DAW (record into the DAW, play back) | CC round trip works |
 | P11 | C | USB hub with panel + second device | both recognised; no event loss |
 

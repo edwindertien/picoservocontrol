@@ -12,7 +12,7 @@ A children's workshop instrument for animating puppets (cardboard creatures, ani
 
 Lineage: Arduino Mega + servo shield + nanoKONTROL2 (the original *animation station*) → *Servo Tester* on a Pico (ST3215 · SC09 · Dynamixel · RC PWM) → this firmware on the custom *picoservocontrol* board with a Pico 2 W. The tester menus are intact and share the buses; the animation code is additive under `src/anim/`.
 
-Test rig used throughout: SO-ARM100 (6 × ST3215), Behringer X-Touch Mini on the USB-A host, a phone/laptop on the Pico's access point.
+Test rig used throughout: SO-ARM100 (6 × ST3215), Behringer X-Touch Mini, X-Touch Compact or BCF2000 on the USB-A host, a phone/laptop on the Pico's access point.
 
 ## 2. Design principles (they explain most decisions)
 
@@ -63,6 +63,32 @@ Teach arms the ST3215s, releases torque, reads positions back every frame and fe
 A profile has `in` rules (what a control does) and `out` rules (feedback). Eleven are built in (`anim_profiles.cpp`), `/panels/*.map` on the disk (SD or flash) can add more and comes first in the list, so a file wins over a built-in with the same name or USB id; a manual choice is pinned per kind (MIDI / HID), so hot-plugging another device does not take over. Detection is by VID/PID; the default at boot is the nanoKONTROL2 until a device connects. A text file means a new controller costs minutes, not a firmware build; the MIDI/HID monitor screen (and `midi mon`) exists to write them.
 
 **The lesson from the X-Touch** (verified 2026-11-28): the profile was written from Behringer's MIDI-implementation document (CC 127 mode switch, rings on CC 9–16, button LEDs on notes 0–15, channel 1). None of that matched the unit: it listens on **MIDI channel 11**, ring *n* is **CC n (0…127)**, a button LED is the **button's own note** (0 off, 1…127 on), and no mode switch is needed. The owner found it by sending bytes by hand (`midi out BA 1 7F`). Hence the `ochan` keyword (output channel separate from input channel), the `midi out` command, and the comment block at the top of the profile marking what is VERIFIED and what is ASSUMED. **Do not trust vendor documents for LED protocols; test with `midi out`.** Layer B numbers are still assumed.
+
+### 4.4a BCF2000: configuration and lessons (working since 2026-12-27)
+
+Works with the SO-ARM: faders, recording, playback. Unlike the X-Touch panels the BCF2000 has no usable standard layout to rely on (ours had a custom preset in every slot), so the repository carries its own: `tools/bcf2000_preset.bcl` belongs to `sample/panels/bcf2000.map` (= built-in profile `P8`). Change them together. Drawing: `docs/images/panel-bcf2000.svg`.
+
+**Set up a BCF2000 from scratch**
+
+1. Standard B-Control mode, firmware 1.10. The display shows the version at power-up, then the preset (`P- 1`).
+2. An Apple Silicon Mac cannot send to it over USB (see below), so load the preset through a USB-MIDI interface: interface OUT → BCF **MIDI IN**, BCF **OUT A** → interface IN. EDIT + STORE = global setup, encoder 1 to **`S-1`**, EXIT. Used here: M-Audio Fast Track Pro.
+3. `swift tools/bcf2000.swift list`, then `swift tools/bcf2000.swift load tools/bcf2000_preset.bcl 1 "FastTrack"` (last argument = part of the port name; leave it out for USB). The loader saves the old preset to `bcf2000-preset1-backup-<date>.bcl`, stops at the first line that is refused (nothing is stored before `$store`), reads the preset back and compares. Loading a backup file restores it.
+4. Global setup again: encoder 1 to **`U-1`**, EXIT. Connect it to the station's USB host port; the profile is picked by USB id 1397:00bc. Stay on preset 1 and encoder group 1.
+5. Quick check with the 12 V off: `midi out B0 51 7F` / `midi out B0 51 00` must move fader 1, `midi out B0 41 7F` lights the first button.
+
+**Preset** (all CC, channel 1): faders 81–88, encoders 1–32 (4 groups), encoder pushes 33–64, upper row 65–72, lower row 73–80, four keys lower right 89–92, pedals unassigned. **Profile**: faders = channels 1–8 with motors, encoders 1–7 = channels 9–15, encoder 8 = gain, upper row = arm 1–7 and torque on / off (72), lower row = arm 9–16, keys = Home, Loop, Play, Rec. Gain and torque sit in column 8 because the arm uses channels 1–6; column 1 would have cost the arm button of joint 1.
+
+**Decisions**
+
+* Buttons are `toggleon` (one message per press, 127 then 0) with `,tog` in the profile: every message is a press. The station keeps the real state and sends it to the LED, so the button's own latch can never get out of step; after every press the LED value is sent again, also when the state did not change. The Home LED is on while the arm moves (`out,cc,89,home`). `toggleoff` sends two messages per press and would switch on and straight off again.
+* The faders have no touch sensing: `motor,<cc>,-,<ch>`. A fader counts as held until 0.5 s after its last value (`HOLD_N`, in feedback periods of 40 ms), then the motor follows the channel again. A message equal to the one just sent is dropped as an echo (`ECHO_N`). Holding a fader still during playback means fighting the motor; the hardware offers nothing better.
+* The gain encoder needs `out,cc,8,gain,-,0,127`: without it the encoder starts at 0 while the gain is 100 %, and the first turn drops the gain to almost nothing.
+
+* Home moves the arm to `Robot.start` with the `homeStep()` ramp, with the servo torque limit capped (`HOME_GAIN` 500) and released in steps of 100 per 100 ms, so a joint that lagged at half strength does not snap. Torque on uses the same limit (`_homeCap`) from 0 and stays where the arm is; it no longer moves it. A panel without a Home button (X-Touch Compact) uses the action `stophome`: Stop on a stopped station is Home; during the move it stops the move.
+
+**Measured**: a motor that moves a fader sends no MIDI of its own. In the standalone mode used for loading, the BCF2000 passes everything it receives on to its output (47 of 47 messages, within 10 ms), SysEx included. Do not run the station's feedback in such a mode: a returned LED message would count as a button press.
+
+**SysEx in short** (B-Control MIDI implementation by M. van den Berg): `F0 00 20 32 <dev|7F> 14 <cmd> … F7`; `01` identity, `20 <idx msb> <idx lsb> <text>` one line of BCL, answered by `21 <idx> <error>`, `22 <n>` select preset, `40 <n>` dump preset (*n* = 0–31).
 
 ### 4.4b Panels can bring their own graph
 
@@ -132,6 +158,7 @@ Calibration: `q = zero + sign·(raw − 2048)·360/4096`, clamped to the URDF li
 | 5.11 | Compile error "jump to case label" | A `//` comment inside a one-line `case` block swallowed the rest of the line | Multi-line blocks in `anim_panel.cpp`. |
 | 5.12 | `st scan` 0 servos, faders not following a limp arm, while the arm obeyed every command | On this board the servos' answers reach the Pico with edges too slow for 1 Mbaud (`st scope`: one 31 us pulse instead of 6 bytes). Writes report success without an answer, so `ST errors 0` hid it. Electrical cause not found; U7 pin 2 joint suspected | Station moves the servos to 250k at run time (`SERVO_RUN_BAUD_IDX`, not stored). `st speed` measures it. Verified. |
 | 5.13 | X-Touch Compact button LEDs dark | Button LEDs listen on channel 1 at the button's own note, rings and motors on channel 2 | `ochan,2,1`. Verified. |
+| 5.14 | BCF2000 controls arrive on the Mac, but it ignores everything sent to it (identity request, faders); no error from CoreMIDI | Known fault of the BCF2000 / BCR2000 on Apple Silicon Macs over USB: one direction only. Mode, firmware and dock were fine | Load presets through a DIN MIDI interface in mode S-1 (4.4a). The station's USB host is not affected. **Check both directions before suspecting the device.** |
 | 5.7 | Stub compile checks failed on first attempts | Stubs lacked `Wire.end`, `SerialPIO` bool, `SD.end`, `SPISettings` | Stubs fixed; remember they only check syntax. |
 
 ## 6. Things that are assumed, not verified
@@ -139,7 +166,8 @@ Calibration: `q = zero + sign·(raw − 2048)·360/4096`, clamped to the URDF li
 * Verified on hardware 2026-11-29: X-Touch, BetaFPV position graph (axes, SA limp, SB gain, collapsed/extended pose, gripper range), SD save/load of graphs with layout, `default.json` at start-up, editor read/write of built-in graphs.
 * X-Touch Mini encoders: absolute (CC 0…127). If they are relative, change `abs` to `sign`/`twos` in the profile.
 * X-Touch layer B numbers; encoder push notes (solo) numbers; no layer-B feedback.
-* Every profile except X-Touch (nanoKONTROL2 is from the original Mega project and was working there).
+* BCF2000: the position of the four keys (CC 89–92 taken as left to right, top to bottom); encoder groups 2–4 have no profile rules.
+* Every profile except the X-Touch Mini, X-Touch Compact, BCF2000 and BetaFPV position mode (nanoKONTROL2 is from the original Mega project and was working there).
 * ST3215 buffer enable is active-high for TX (the `st raw` probe tests both polarities); the encoder gives 2 edges per click (`enc edges` adjusts).
 * PCA9685 pulse range `SERVO_MIN_TICKS/MAX_TICKS` in `anim_station.cpp` (150…480 at 50 Hz, as on the Mega) per servo type.
 * CRSF on real hardware (timing, direction switching, ARM/failsafe).
@@ -151,7 +179,7 @@ Calibration: `q = zero + sign·(raw − 2048)·360/4096`, clamped to the URDF li
 
 ## 7. How to extend
 
-**A new control panel.** Open the MIDI/HID monitor, write `/panels/name.map` (README 11.4), `panel check name`, `panel use name`. To make it built in: add a `static const char Pn[]` and a `BUILTIN_PROFILES` entry in `anim_profiles.cpp`, copy the text to `sample/panels/`, extend `panel_test.cpp`.
+**A new control panel.** Open the MIDI/HID monitor, write `/panels/name.map` (README 11.4), `panel check name`, `panel use name`. To make it built in: add a `static const char Pn[]` and a `BUILTIN_PROFILES` entry in `anim_profiles.cpp`, copy the text to `sample/panels/`, extend `panel_test.cpp`. The mapping drawings of the X-Touch Mini, X-Touch Compact and BCF2000 come from `python3 tools/mkpanels.py`, which reads `sample/panels/*.map`: run it after changing a profile.
 
 **A new block type.** Three places must agree: (1) the editor's type table in `mapping_editor.html` (title, params, `f` function), (2) the C++ table `TT[]` and evaluator in `anim_map.cpp`, (3) a scenario in `tools/maptest`. Choice parameters need `opts` in C++ and `S(...)` in JavaScript, and strings in JSON. Then `python3 tools/mkweb.py`.
 

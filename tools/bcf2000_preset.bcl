@@ -1,0 +1,346 @@
+; Behringer BCF2000 preset for picoservocontrol, matches the panel profile BCF2000 (sample/panels/bcf2000.map).
+; Load it with: swift tools/bcf2000.swift load tools/bcf2000_preset.bcl 1
+; Everything is CC on channel 1. Buttons are 'toggleon': one message per press (127, then 0), as the 'tog' rules expect.
+; Encoders CC 1-32 and pushes CC 33-64 (4 groups), rows CC 65-72 / 73-80, four keys CC 89-92, motor faders CC 81-88.
+$rev F1
+$preset
+  .name 'picoservocontrol'
+  .snapshot off
+  .request off
+  .egroups 4
+  .fkeys on
+  .lock off
+  .init
+$encoder 1
+  .easypar CC 1 1 0 127 absolute
+  .showvalue on
+  .mode 1dot
+$encoder 2
+  .easypar CC 1 2 0 127 absolute
+  .showvalue on
+  .mode 1dot
+$encoder 3
+  .easypar CC 1 3 0 127 absolute
+  .showvalue on
+  .mode 1dot
+$encoder 4
+  .easypar CC 1 4 0 127 absolute
+  .showvalue on
+  .mode 1dot
+$encoder 5
+  .easypar CC 1 5 0 127 absolute
+  .showvalue on
+  .mode 1dot
+$encoder 6
+  .easypar CC 1 6 0 127 absolute
+  .showvalue on
+  .mode 1dot
+$encoder 7
+  .easypar CC 1 7 0 127 absolute
+  .showvalue on
+  .mode 1dot
+$encoder 8
+  .easypar CC 1 8 0 127 absolute
+  .showvalue on
+  .mode 1dot
+$encoder 9
+  .easypar CC 1 9 0 127 absolute
+  .showvalue on
+  .mode 1dot
+$encoder 10
+  .easypar CC 1 10 0 127 absolute
+  .showvalue on
+  .mode 1dot
+$encoder 11
+  .easypar CC 1 11 0 127 absolute
+  .showvalue on
+  .mode 1dot
+$encoder 12
+  .easypar CC 1 12 0 127 absolute
+  .showvalue on
+  .mode 1dot
+$encoder 13
+  .easypar CC 1 13 0 127 absolute
+  .showvalue on
+  .mode 1dot
+$encoder 14
+  .easypar CC 1 14 0 127 absolute
+  .showvalue on
+  .mode 1dot
+$encoder 15
+  .easypar CC 1 15 0 127 absolute
+  .showvalue on
+  .mode 1dot
+$encoder 16
+  .easypar CC 1 16 0 127 absolute
+  .showvalue on
+  .mode 1dot
+$encoder 17
+  .easypar CC 1 17 0 127 absolute
+  .showvalue on
+  .mode 1dot
+$encoder 18
+  .easypar CC 1 18 0 127 absolute
+  .showvalue on
+  .mode 1dot
+$encoder 19
+  .easypar CC 1 19 0 127 absolute
+  .showvalue on
+  .mode 1dot
+$encoder 20
+  .easypar CC 1 20 0 127 absolute
+  .showvalue on
+  .mode 1dot
+$encoder 21
+  .easypar CC 1 21 0 127 absolute
+  .showvalue on
+  .mode 1dot
+$encoder 22
+  .easypar CC 1 22 0 127 absolute
+  .showvalue on
+  .mode 1dot
+$encoder 23
+  .easypar CC 1 23 0 127 absolute
+  .showvalue on
+  .mode 1dot
+$encoder 24
+  .easypar CC 1 24 0 127 absolute
+  .showvalue on
+  .mode 1dot
+$encoder 25
+  .easypar CC 1 25 0 127 absolute
+  .showvalue on
+  .mode 1dot
+$encoder 26
+  .easypar CC 1 26 0 127 absolute
+  .showvalue on
+  .mode 1dot
+$encoder 27
+  .easypar CC 1 27 0 127 absolute
+  .showvalue on
+  .mode 1dot
+$encoder 28
+  .easypar CC 1 28 0 127 absolute
+  .showvalue on
+  .mode 1dot
+$encoder 29
+  .easypar CC 1 29 0 127 absolute
+  .showvalue on
+  .mode 1dot
+$encoder 30
+  .easypar CC 1 30 0 127 absolute
+  .showvalue on
+  .mode 1dot
+$encoder 31
+  .easypar CC 1 31 0 127 absolute
+  .showvalue on
+  .mode 1dot
+$encoder 32
+  .easypar CC 1 32 0 127 absolute
+  .showvalue on
+  .mode 1dot
+$button 1
+  .easypar CC 1 33 127 0 toggleon
+  .showvalue on
+$button 2
+  .easypar CC 1 34 127 0 toggleon
+  .showvalue on
+$button 3
+  .easypar CC 1 35 127 0 toggleon
+  .showvalue on
+$button 4
+  .easypar CC 1 36 127 0 toggleon
+  .showvalue on
+$button 5
+  .easypar CC 1 37 127 0 toggleon
+  .showvalue on
+$button 6
+  .easypar CC 1 38 127 0 toggleon
+  .showvalue on
+$button 7
+  .easypar CC 1 39 127 0 toggleon
+  .showvalue on
+$button 8
+  .easypar CC 1 40 127 0 toggleon
+  .showvalue on
+$button 9
+  .easypar CC 1 41 127 0 toggleon
+  .showvalue on
+$button 10
+  .easypar CC 1 42 127 0 toggleon
+  .showvalue on
+$button 11
+  .easypar CC 1 43 127 0 toggleon
+  .showvalue on
+$button 12
+  .easypar CC 1 44 127 0 toggleon
+  .showvalue on
+$button 13
+  .easypar CC 1 45 127 0 toggleon
+  .showvalue on
+$button 14
+  .easypar CC 1 46 127 0 toggleon
+  .showvalue on
+$button 15
+  .easypar CC 1 47 127 0 toggleon
+  .showvalue on
+$button 16
+  .easypar CC 1 48 127 0 toggleon
+  .showvalue on
+$button 17
+  .easypar CC 1 49 127 0 toggleon
+  .showvalue on
+$button 18
+  .easypar CC 1 50 127 0 toggleon
+  .showvalue on
+$button 19
+  .easypar CC 1 51 127 0 toggleon
+  .showvalue on
+$button 20
+  .easypar CC 1 52 127 0 toggleon
+  .showvalue on
+$button 21
+  .easypar CC 1 53 127 0 toggleon
+  .showvalue on
+$button 22
+  .easypar CC 1 54 127 0 toggleon
+  .showvalue on
+$button 23
+  .easypar CC 1 55 127 0 toggleon
+  .showvalue on
+$button 24
+  .easypar CC 1 56 127 0 toggleon
+  .showvalue on
+$button 25
+  .easypar CC 1 57 127 0 toggleon
+  .showvalue on
+$button 26
+  .easypar CC 1 58 127 0 toggleon
+  .showvalue on
+$button 27
+  .easypar CC 1 59 127 0 toggleon
+  .showvalue on
+$button 28
+  .easypar CC 1 60 127 0 toggleon
+  .showvalue on
+$button 29
+  .easypar CC 1 61 127 0 toggleon
+  .showvalue on
+$button 30
+  .easypar CC 1 62 127 0 toggleon
+  .showvalue on
+$button 31
+  .easypar CC 1 63 127 0 toggleon
+  .showvalue on
+$button 32
+  .easypar CC 1 64 127 0 toggleon
+  .showvalue on
+$button 33
+  .easypar CC 1 65 127 0 toggleon
+  .showvalue on
+$button 34
+  .easypar CC 1 66 127 0 toggleon
+  .showvalue on
+$button 35
+  .easypar CC 1 67 127 0 toggleon
+  .showvalue on
+$button 36
+  .easypar CC 1 68 127 0 toggleon
+  .showvalue on
+$button 37
+  .easypar CC 1 69 127 0 toggleon
+  .showvalue on
+$button 38
+  .easypar CC 1 70 127 0 toggleon
+  .showvalue on
+$button 39
+  .easypar CC 1 71 127 0 toggleon
+  .showvalue on
+$button 40
+  .easypar CC 1 72 127 0 toggleon
+  .showvalue on
+$button 41
+  .easypar CC 1 73 127 0 toggleon
+  .showvalue on
+$button 42
+  .easypar CC 1 74 127 0 toggleon
+  .showvalue on
+$button 43
+  .easypar CC 1 75 127 0 toggleon
+  .showvalue on
+$button 44
+  .easypar CC 1 76 127 0 toggleon
+  .showvalue on
+$button 45
+  .easypar CC 1 77 127 0 toggleon
+  .showvalue on
+$button 46
+  .easypar CC 1 78 127 0 toggleon
+  .showvalue on
+$button 47
+  .easypar CC 1 79 127 0 toggleon
+  .showvalue on
+$button 48
+  .easypar CC 1 80 127 0 toggleon
+  .showvalue on
+$button 49
+  .easypar CC 1 89 127 0 toggleon
+  .showvalue on
+$button 50
+  .easypar CC 1 90 127 0 toggleon
+  .showvalue on
+$button 51
+  .easypar CC 1 91 127 0 toggleon
+  .showvalue on
+$button 52
+  .easypar CC 1 92 127 0 toggleon
+  .showvalue on
+$fader 1
+  .easypar CC 1 81 0 127 absolute
+  .showvalue on
+  .motor on
+  .override move
+  .keyoverride off
+$fader 2
+  .easypar CC 1 82 0 127 absolute
+  .showvalue on
+  .motor on
+  .override move
+  .keyoverride off
+$fader 3
+  .easypar CC 1 83 0 127 absolute
+  .showvalue on
+  .motor on
+  .override move
+  .keyoverride off
+$fader 4
+  .easypar CC 1 84 0 127 absolute
+  .showvalue on
+  .motor on
+  .override move
+  .keyoverride off
+$fader 5
+  .easypar CC 1 85 0 127 absolute
+  .showvalue on
+  .motor on
+  .override move
+  .keyoverride off
+$fader 6
+  .easypar CC 1 86 0 127 absolute
+  .showvalue on
+  .motor on
+  .override move
+  .keyoverride off
+$fader 7
+  .easypar CC 1 87 0 127 absolute
+  .showvalue on
+  .motor on
+  .override move
+  .keyoverride off
+$fader 8
+  .easypar CC 1 88 0 127 absolute
+  .showvalue on
+  .motor on
+  .override move
+  .keyoverride off
+$end

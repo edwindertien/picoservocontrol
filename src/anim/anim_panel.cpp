@@ -37,14 +37,14 @@ static int actFromName(const char* s) {
   static const N T[] = {{"val", Act::Val}, {"rel", Act::Rel}, {"rate", Act::Rate}, {"knob", Act::Knob}, {"arm", Act::Arm}, {"mute", Act::Mute},
     {"solo", Act::Solo}, {"armall", Act::ArmAll}, {"play", Act::Play}, {"playtoggle", Act::PlayToggle}, {"stop", Act::Stop}, {"rec", Act::Rec},
     {"rectoggle", Act::RecToggle}, {"loop", Act::Loop}, {"home", Act::Home}, {"teach", Act::Teach}, {"stepf", Act::StepF}, {"stepb", Act::StepB},
-    {"jog", Act::Jog}, {"scrub", Act::Scrub}, {"gain", Act::Gain}, {"limp", Act::Limp}, {"torque", Act::Torque}};
+    {"jog", Act::Jog}, {"scrub", Act::Scrub}, {"gain", Act::Gain}, {"limp", Act::Limp}, {"torque", Act::Torque}, {"stophome", Act::StopHome}};
   for (const N& x : T) if (!strcasecmp(s, x.n)) return (int)x.a;
   return -1;
 }
 static int whatFromName(const char* s) {
   struct N { const char* n; What w; };
   static const N T[] = {{"pos", What::Pos}, {"arm", What::Arm}, {"mute", What::Mute}, {"solo", What::Solo}, {"play", What::Play},
-    {"stop", What::Stop}, {"rec", What::Rec}, {"loop", What::Loop}, {"teach", What::Teach}, {"torque", What::Torque}};
+    {"stop", What::Stop}, {"rec", What::Rec}, {"loop", What::Loop}, {"teach", What::Teach}, {"torque", What::Torque}, {"gain", What::Gain}, {"home", What::Home}};
   for (const N& x : T) if (!strcasecmp(s, x.n)) return (int)x.w;
   return -1;
 }
@@ -61,8 +61,9 @@ bool Panel::parseLine(char* line) {
   if (!strcasecmp(t[0], "usb") && n >= 3) { if (_nUsb < MAX_USB) { _usb[_nUsb].vid = (uint16_t)strtoul(t[1], nullptr, 16); _usb[_nUsb].pid = (uint16_t)strtoul(t[2], nullptr, 16); ++_nUsb; } return true; }
   if (!strcasecmp(t[0], "motor") && n >= 4) {
     bool g = !strcasecmp(t[3], "gain"); int ch = g ? 0 : atoi(t[3]);
-    if (_nMotor >= MAX_MOTOR || !isNum(t[1]) || !isNum(t[2]) || (!g && (ch < 1 || ch > CH))) return false;
-    _motor[_nMotor++] = Motor{(uint8_t)atoi(t[1]), (uint8_t)atoi(t[2]), (uint8_t)ch, false, -1}; return true;
+    bool nt = !strcmp(t[2], "-");
+    if (_nMotor >= MAX_MOTOR || !isNum(t[1]) || (!nt && !isNum(t[2])) || (!g && (ch < 1 || ch > CH))) return false;
+    _motor[_nMotor++] = Motor{(uint8_t)atoi(t[1]), (uint8_t)(nt ? 0 : atoi(t[2])), (uint8_t)ch, false, -1, nt, 0, 0}; return true;
   }
   if (!strcasecmp(t[0], "init") && n >= 4) {
     if (_nInit >= MAX_INIT) return false;
@@ -153,7 +154,7 @@ void Panel::apply(InRule& r, int v, bool press, PanelHost& h) {
     case Act::ArmAll: if (press) h.armAll(); break;
     case Act::StepF: if (press) h.step(+1); break;
     case Act::StepB: if (press) h.step(-1); break;
-    case Act::Play: case Act::PlayToggle: case Act::Stop: case Act::Rec: case Act::RecToggle: case Act::Loop: case Act::Home: case Act::Teach: case Act::Torque:
+    case Act::Play: case Act::PlayToggle: case Act::Stop: case Act::Rec: case Act::RecToggle: case Act::Loop: case Act::Home: case Act::Teach: case Act::Torque: case Act::StopHome:
       if (press) h.transport(a);
       break;
     default: break;
@@ -164,6 +165,11 @@ bool Panel::passes(uint8_t status, uint8_t d1, uint8_t d2) {
   if (_hid || (status & 0xF0) != 0xB0 || (_chan && (status & 0x0F) + 1 != _chan)) return true;
   for (int i = 0; i < _nMotor; ++i) {
     Motor& m = _motor[i];
+    if (m.noTouch) {
+      if (d1 != m.cc) continue;
+      if (!m.hold && m.echo && d2 == m.sent) return false;                   // our own message coming back (panel passes its input through)
+      m.hold = HOLD_N; m.sent = d2; return true;                             // the fader is where the hand put it: no message needed if the servo follows
+    }
     if (d1 == m.touchCc) { bool t = d2 >= 64; if (m.touched && !t) m.sent = -1; m.touched = t; return true; }   // let go: put the fader back where the servo is
     if (d1 == m.cc) return m.touched;
   }
@@ -180,7 +186,10 @@ void Panel::onMidi(uint8_t status, uint8_t d1, uint8_t d2, PanelHost& h) {
   else if (ty == 0x80) { src = Src::Note; num = d1; val = 0;  press = false; }
   else if (ty == 0xE0) { src = Src::Pb;   num = 0;  val = (int)((((uint16_t)d2 << 7) | d1) >> 7); press = val >= 64; }
   else return;
-  for (int i = 0; i < _nIn; ++i) if (_in[i].src == src && (src == Src::Pb || _in[i].num == num)) apply(_in[i], val, press || _in[i].tog, h);
+  for (int i = 0; i < _nIn; ++i) if (_in[i].src == src && (src == Src::Pb || _in[i].num == num)) {
+    if (_in[i].tog) for (int k = 0; k < _nOut; ++k) if (_out[k].num == num && _out[k].isNote == (src == Src::Note)) _out[k].sent = -1;   // a latching button has just switched its own LED: send ours again
+    apply(_in[i], val, press || _in[i].tog, h);
+  }
 }
 
 void Panel::onAxis(int idx, int16_t v) {
@@ -233,6 +242,7 @@ bool Panel::sendInit(int i, SendFn send, void* ctx) const {
 
 void Panel::feedback(const PanelState& s, SendFn send, void* ctx, bool force) {
   uint8_t c = (_ochan ? _ochan : _chan ? _chan : 1) - 1, nc = _nchan ? _nchan - 1 : c;
+  for (int i = 0; i < _nMotor; ++i) { if (_motor[i].hold) --_motor[i].hold; if (_motor[i].echo) --_motor[i].echo; }
   if (force) for (int i = 0; i < _nOut; ++i) _out[i].sent = -1;      // a message the queue refused stays "unsent" and is retried next period
   for (int i = 0; i < _nOut; ++i) {
     OutRule& o = _out[i]; int ch = (int)o.arg - 1; int v = 0; bool on = false;
@@ -247,15 +257,17 @@ void Panel::feedback(const PanelState& s, SendFn send, void* ctx, bool force) {
       case What::Loop: on = s.loop; break;
       case What::Teach: on = s.teach; break;
       case What::Torque: on = s.torque; break;
+      case What::Home: on = s.homing; break;
+      case What::Gain: v = (int)o.lo + ((int)s.gain * ((int)o.hi - (int)o.lo) + 500) / 1000; break;
     }
-    if ((What)o.what != What::Pos) v = on ? o.hi : o.lo;
+    if ((What)o.what != What::Pos && (What)o.what != What::Gain) v = on ? o.hi : o.lo;
     if (o.sent == v) continue;
     uint8_t m[3] = { (uint8_t)(o.isNote ? 0x90 | nc : 0xB0 | c), (uint8_t)o.num, (uint8_t)v };
     if (!send(ctx, m, 3)) return;
     o.sent = (int16_t)v;
   }
   for (int i = 0; i < _nMotor; ++i) {                      // not part of the 1 s refresh: a fader that is in place gets no message
-    Motor& f = _motor[i]; if (f.touched) continue;
+    Motor& f = _motor[i]; if (f.touched || f.hold) continue;
     int v12 = s.motor[i] >= 0 ? s.motor[i] : f.ch ? s.val[f.ch - 1] : (int)((int32_t)s.gain * VMAX / 1000);
     int v = (v12 * 127 + VMAX / 2) / VMAX;
     if (f.sent == v) continue;
@@ -263,7 +275,7 @@ void Panel::feedback(const PanelState& s, SendFn send, void* ctx, bool force) {
     if (f.sent >= 0 && d < 24 && v != 0 && v != 127) continue;   // a step is 32: without this a measured position on the edge of a step makes the motor buzz
     uint8_t m[3] = { (uint8_t)(0xB0 | c), f.cc, (uint8_t)v };
     if (!send(ctx, m, 3)) return;
-    f.sent = (int16_t)v;
+    f.sent = (int16_t)v; f.echo = ECHO_N;
   }
 }
 

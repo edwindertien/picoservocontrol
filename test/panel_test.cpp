@@ -89,6 +89,7 @@ int main() {
   p.onMidi(0x90, 47, 127, h);     CHECK(h.is(3, "toggle 5 7"));            // button under fader 8 = arm 8
   p.onMidi(0x90, 47, 0, h);       CHECK(h.log.size() == 4);
   p.onMidi(0x90, 54, 127, h);     CHECK(h.is(4, "tr 10 0"));
+  { Mock m; p.onMidi(0x90, 53, 127, m); p.onMidi(0x80, 53, 0, m); CHECK(m.log.size() == 1 && m.is(0, ("tr " + std::to_string((int)Act::StopHome) + " 0").c_str())); }   // Stop / Home
   p.onMidi(0x90, 48, 127, h); p.onMidi(0x80, 48, 0, h); CHECK(h.log.size() == 6 && h.is(5, ("tr " + std::to_string((int)Act::Torque) + " 0").c_str()));   // one press = one toggle
   { Src src; uint16_t num; Act act; uint8_t ch;                             // channel buttons only do channel things, and for their own column
     for (int i = 0; p.inRule(i, src, num, act, ch); ++i) if (src == Src::Note && num < 48) { CHECK(act == Act::Arm || act == Act::Mute || act == Act::Solo); if (num >= 16) CHECK(ch == num % 8 + 1); } }
@@ -125,7 +126,30 @@ int main() {
   p.onMidi(0xB0, 65, 127, h);     CHECK(h.is(2, "toggle 5 0"));
   p.onMidi(0xB0, 65, 0, h);       CHECK(h.is(3, "toggle 5 0"));            // second press sends 0 and must count too
   p.onMidi(0xB0, 91, 127, h); p.onMidi(0xB0, 91, 0, h); CHECK(h.is(4, "tr 10 0") && h.is(5, "tr 10 0"));
-  { Tx tx; PanelState s; p.feedback(s, sendFn, &tx, true); for (auto& m : tx.m) CHECK(m[0] == 0xB0 && !(m[1] >= 81 && m[1] <= 88)); }
+  { Tx tx; PanelState s; p.feedback(s, sendFn, &tx, true); int mot = 0; for (auto& m : tx.m) { CHECK(m[0] == 0xB0); mot += m[1] >= 81 && m[1] <= 88; if (m[1] == 8 || m[1] == 72) CHECK(m[2] == 127); } CHECK(mot == 7); }   // fader 1 is held; gain 100 % and torque on
+  h.log.clear(); p.onMidi(0xB0, 72, 127, h); p.onMidi(0xB0, 72, 0, h); p.onMidi(0xB0, 8, 0, h);
+  { std::string tq = "tr " + std::to_string((int)Act::Torque) + " 0"; CHECK(h.is(0, tq.c_str()) && h.is(1, tq.c_str()) && h.is(2, "gain 0 0")); }
+  { // Home LED = arm is moving; a latching button gets its LED value again after every press, changed or not
+    auto cc = [](Tx& t, int n) { int v = -1; for (auto& m : t.m) if ((m[0] & 0xF0) == 0xB0 && m[1] == n) v = m[2]; return v; };
+    Panel q; load(q, "BCF2000"); PanelState s; Mock m; { Tx t; q.feedback(s, sendFn, &t, true); CHECK(cc(t, 89) == 0); }
+    q.onMidi(0xB0, 89, 127, m); CHECK(m.is(0, ("tr " + std::to_string((int)Act::Home) + " 0").c_str())); s.homing = true; { Tx t; q.feedback(s, sendFn, &t, false); CHECK(cc(t, 89) == 127 && cc(t, 90) == -1); }
+    s.homing = false; { Tx t; q.feedback(s, sendFn, &t, false); CHECK(cc(t, 89) == 0); }
+    q.onMidi(0xB0, 89, 127, m); { Tx t; q.feedback(s, sendFn, &t, false); CHECK(cc(t, 89) == 0); }     // nothing moved (torque off): LED off again
+    { Tx t; q.feedback(s, sendFn, &t, false); CHECK(cc(t, 89) == -1); } }
+  { // motor faders without touch sensing
+    auto cc = [](Tx& t, int n) { int v = -1; for (auto& m : t.m) if ((m[0] & 0xF0) == 0xB0 && m[1] == n) v = m[2]; return v; };
+    Panel q; load(q, "BCF2000"); CHECK(q.errors() == 0 && q.motorCount() == 8); PanelState s; s.val[0] = 2048; Mock m;
+    { Tx t; q.feedback(s, sendFn, &t, true); CHECK(cc(t, 81) == 64); }
+    q.onMidi(0xB0, 81, 64, m); CHECK(m.log.empty());                       // the message coming back is not a hand
+    for (int v = 65; v <= 80; ++v) {                                       // the hand moves it (the station asks passes() first, then onMidi() asks again): every value counts, the motor stays off
+      CHECK(q.passes(0xB0, 81, v)); q.onMidi(0xB0, 81, v, m); CHECK(m.log.size() == (size_t)(v - 64));
+      Tx t; q.feedback(s, sendFn, &t, false); CHECK(cc(t, 81) == -1); }
+    s.val[0] = (uint16_t)(80 * VMAX / 127); for (int i = 0; i < 40; ++i) { Tx t; q.feedback(s, sendFn, &t, i % 25 == 0); CHECK(cc(t, 81) == -1); }   // the servo followed: the motor has nothing to do after letting go
+    s.val[0] = 0; { Tx t; q.feedback(s, sendFn, &t, false); CHECK(cc(t, 81) == 0); }                                                          // playback moves it
+    q.passes(0xB0, 81, 30); int n = 0; for (;;) { Tx t; q.feedback(s, sendFn, &t, false); ++n; if (cc(t, 81) >= 0 || n > 50) { CHECK(cc(t, 81) == 0); break; } }
+    CHECK(n >= 12 && n <= 14);                                             // servo elsewhere: back about 0.5 s after the last value
+    q.passes(0xB0, 81, 30); q.resync(); { Tx t; q.feedback(s, sendFn, &t, false); CHECK(cc(t, 81) == 0); }
+    for (int v = 0; v < 128; ++v) { PanelState u; u.gain = (uint16_t)(v * 1000 / 127); Tx t; q.feedback(u, sendFn, &t, true); CHECK(cc(t, 8) == v); } }   // the gain ring stays where the encoder was turned
   // ---- sample/panels/*.map of the new panels = the built-in text (run from the project folder) ----
   { const char* f[][2] = {{"sample/panels/xtouch_compact.map", "X-Touch Compact"}, {"sample/panels/bcf2000.map", "BCF2000"}};
     for (auto& x : f) { FILE* fp = fopen(x[0], "rb"); if (!fp) { printf("skipped %s\n", x[0]); continue; }

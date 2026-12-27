@@ -88,12 +88,12 @@ in,note,45,arm,6
 in,note,46,arm,7
 in,note,47,arm,8
 in,note,48,torque
-# transport
+# transport; Stop pressed again when stopped = home (the arm moves slowly to its start position)
 in,note,49,stepb
 in,note,50,stepf
 in,note,51,loop
 in,note,52,rectoggle
-in,note,53,stop
+in,note,53,stophome
 in,note,54,playtoggle
 # feedback: rings
 out,cc,26,pos,1,1,13

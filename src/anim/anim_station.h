@@ -79,6 +79,10 @@ private:
   Anim::ChanCfg eff(int c) const;                           // channel config with the read-back range applied
   uint8_t  _noReply = 0, _pollCh = 0; uint32_t _pollAt = 0, _linkAt = 0;   // servo reads without an answer in a row; presence check
   bool stLink(); int stRead(int c);
+  uint16_t _homeMask = 0; bool _homeBegun = false; uint32_t _homeT0 = 0, _homeMs = 0; uint16_t _homeFrom[Anim::CH] = {0};   // slow move to the default position (bit per joint still moving)
+  int  _homeCap = 1000; uint32_t _homeCapAt = 0;            // gain limit: during and just after the move of the Home button, and while torque comes back
+  void startHome();
+  void homeStep(uint32_t now);
   int8_t  _torque[Anim::CH];                                // -1 unknown, 0 off, 1 on
   int     _gain = 1000;                                     // master gain 0..1000 permille -> servo torque limit
   int16_t _gainSent[Anim::CH];                              // last value written per ST channel (-1 = must (re)send)
