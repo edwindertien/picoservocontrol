@@ -19,7 +19,7 @@ struct HostInputEvent;
 //   outputs  : 16 channels -> PCA9685 RC servos and/or ST3215 bus servos (robot preset, anim_robot.h)
 //   teach    : on ST3215 channels an ARMED channel is released (torque off); REC then records the position you
 //              move the joint to by hand, and the panel's rings follow the arm
-//   storage  : takes on the micro-SD (/anim/*.csv, *.mid)
+//   storage  : takes on the micro-SD (/anim/*.csv, *.mid), or in the Pico's flash when there is no card (System menu: Disk)
 // ---------------------------------------------------------------------------
 class Cli;
 class AnimStation : private Anim::PanelHost, private Anim::MapHost {
@@ -33,6 +33,7 @@ public:
 
   void enterUi();
   void leaveUi();
+  bool usesServoBus() const { for (int c = 0; c < Anim::CH; ++c) if (_robot.ch[c].tgt == Anim::Tgt::St) return true; return false; }
   bool handleInput(int delta, bool shortPress, bool longPress);   // true => back to Home
   void render(OledUi& ui);
 
@@ -57,18 +58,18 @@ public:
   void setRangeAuto(bool on) { _rangeAuto = on; }
   bool rangeAuto() const { return _rangeAuto; }
   Anim::MapLink& link() { return _link; }                   // machine-readable "map" protocol used by MapStudio (PC tool)
-  bool sdOk()  const { return _store.mounted(); }
+  bool sdOk()  const { return _store.mounted(); }           // a disk (SD card or flash) is selected
 
 private:
   enum class Screen : uint8_t { Files, Take, Monitor, Link, Disk, Net, Menu };
-  enum class Menu : uint8_t { Main, Input, Mapping, Output, System, Maps, Panels, Robots, Network };       // OLED setup menus (the take menu is only record / playback)
+  enum class Menu : uint8_t { Main, Input, Mapping, Output, System, Maps, Panels, Robots, Network, Scan };       // OLED setup menus (the take menu is only record / playback)
   enum class MapSrc : uint8_t { None, Disk, Wifi, Serial, Other, Panel };               // where the running graph came from
 
   Anim::Engine _eng;
   Anim::Store  _store;
   Anim::Robot  _robot;
   int          _robotIdx = 0;
-  bool    _pcaOk = false, _servoIo = false, _teach = false, _stOnline = false, _trsStarted = false;
+  bool    _pcaOk = false, _servoIo = false, _teach = false, _torqueOff = false, _stOnline = false, _trsStarted = false;
   uint8_t _stErr = 0;
   // joint range read back from the servos (ST3215 min / max angle limit registers): the channel's 0..4095 spans exactly this range,
   // so a panel control's full travel = the joint's real range.  Only used where the robot config has no explicit lo/hi for the channel.
@@ -76,6 +77,8 @@ private:
   bool    _rangeAuto = true;
   bool    _teachArmed = false;                              // teach mode armed the joints itself (and disarms them again when it ends)
   Anim::ChanCfg eff(int c) const;                           // channel config with the read-back range applied
+  uint8_t  _noReply = 0, _pollCh = 0; uint32_t _pollAt = 0, _linkAt = 0;   // servo reads without an answer in a row; presence check
+  bool stLink(); int stRead(int c);
   int8_t  _torque[Anim::CH];                                // -1 unknown, 0 off, 1 on
   int     _gain = 1000;                                     // master gain 0..1000 permille -> servo torque limit
   int16_t _gainSent[Anim::CH];                              // last value written per ST channel (-1 = must (re)send)
@@ -132,13 +135,26 @@ private:
 
   // panels
   struct ProfileRef { char name[Anim::Panel::NAME_N]; int8_t builtin; char file[24]; char map[24]; bool hid; uint8_t nUsb; uint16_t vid[4], pid[4]; };
-  ProfileRef   _prof[16];
+  static constexpr int MAX_PANEL_FILES = 12, MAX_PROF = 24;  // files listed from /panels; files + built-ins
+  ProfileRef   _prof[MAX_PROF];                              // disk files first: they win over a built-in with the same name or USB id
   int          _nProf = 0, _selProf = 0, _midiProf = -1, _hidProf = -1;
   bool         _mapPanelHid = false;                         // the panel graph belongs to a HID panel (it only goes away when that kind of panel is replaced)
   int          _pinMidi = -1, _pinHid = -1;                  // profile picked by hand, per kind
   void applyPanelMap(int i);
   Anim::Panel  _pm, _ph;                                    // active MIDI / HID panel
   char         _mon[3][22];
+
+  // input monitor (OLED): last value of every control that came in, drawn per device (turn the knob: MIDI / HID / event log)
+  uint8_t  _ccVal[128] = {0};
+  uint32_t _ccSeen[4] = {0, 0, 0, 0}, _noteOn[4] = {0, 0, 0, 0}, _noteSeen[4] = {0, 0, 0, 0};
+  uint8_t  _pbVal = 64; bool _pbSeen = false;
+  int16_t  _hidAx[8] = {0}; uint8_t _hidAxSeen = 0; uint32_t _hidBtn = 0; int8_t _hidSlot = -1;
+  char     _monLast[12] = "";
+  uint8_t  _monView = 0;                                     // 0 MIDI controls, 1 HID device, 2 event log
+  void     monMidi(uint8_t status, uint8_t d1, uint8_t d2);
+  void     renderMonMidi(OledUi& ui);
+  void     renderMonHid(OledUi& ui);
+  void     renderMonLog(OledUi& ui);
 
   // ui
   Screen  _screen = Screen::Files;
@@ -158,14 +174,24 @@ private:
   void servoFrame(uint32_t now);
   void writeOutputs();
   bool hasSt(int ch) const { return _robot.ch[ch].tgt == Anim::Tgt::St; }
-  bool teachLocked(int ch) const;
+  bool teachLocked(int ch) const;                          // joint is limp (torque off, or hand-teach on an armed joint)
   void invalidatePickup();
 
   // panels
   void buildProfileList();
   bool loadProfile(int i, bool manual = true);             // manual = chosen by a person (menu / CLI): later hot-plug auto-selection leaves that kind of panel alone
   void autoSelect(int slot);
+  void defaultMidiPanel();                                 // nanoKONTROL2 when no MIDI profile is active
+  // panel files, for the Wi-Fi page.  id = file name ("bcf2000.map") or "b<n>" for built-in n
+  void panelId(int i, char* out, size_t n) const;
+  int  panelIndex(const char* id) const;                   // -1 = not in the list
+  const char* panelText(int i, size_t& len);               // valid until the next panel call; nullptr = unreadable
+  bool panelSave(const char* name, const char* text, size_t len, char* msg, size_t n);   // /panels/<name>.map on the selected disk; takes effect at once
+  bool panelDelete(int i, char* msg, size_t n);
   void panelFeedback(uint32_t now);
+  void startInit() { _initIdx = 0; _initNext = millis() + 1000; _forceFb = true; _pm.resync(); }       // panel (re)connected or profile changed: run its init messages, then the LEDs
+  int      _initIdx = 0;
+  uint32_t _initNext = 0;
   void pollTrsMidi();
   static bool sendTrampoline(void* ctx, const uint8_t* m, uint8_t n);
 
@@ -183,7 +209,8 @@ private:
   void renderDisk(OledUi& ui);
   void renderMenu(OledUi& ui);
   Menu     _menu = Menu::Main;
-  int      _mcur[9] = {0, 0, 0, 0, 0, 0, 0, 0, 0};
+  int      _mcur[10] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+  uint32_t _fmtArm = 0;                                       // "Format flash" asks for a second click within 3 s
   MapSrc   _mapSrc = MapSrc::None;
   char     _maps[12][24]; int _nMaps = 0;                     // /maps listing for the "load from disk" screen (panel-matching names first)
   int      menuCount() const;
@@ -191,7 +218,8 @@ private:
   bool     menuClick(int i);                                  // true = leave the station UI
   void     openMenu(Menu m) { _menu = m; _screen = Screen::Menu; }
   void     mapsScan();
-  static Menu menuParent(Menu m) { return m == Menu::Maps ? Menu::Mapping : m == Menu::Panels ? Menu::Input : m == Menu::Robots ? Menu::Output : Menu::Main; }
+  static Menu menuParent(Menu m) { return m == Menu::Maps ? Menu::Mapping : m == Menu::Panels ? Menu::Input : m == Menu::Robots ? Menu::Output : m == Menu::Scan ? Menu::Network : Menu::Main; }
+  void     diskChanged();                                     // another disk selected: reread its panels, takes and Wi-Fi settings
   const char* mapSrcName() const;
   bool _disk = false;
   void renderLink(OledUi& ui);                              // picoRemote-style view: link quality, RSSI, sticks, switches, keypad

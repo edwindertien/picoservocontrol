@@ -18,6 +18,10 @@ int main(){
   ChanCfg c; c.tgt=Tgt::St; c.lo=1000; c.hi=3000;
   for(int v=0; v<=VMAX; v+=7){ int raw=valToRaw(c,v); CHK(raw>=1000&&raw<=3000); int back=rawToVal(c,raw); CHK(abs(back-v)<=3); }
   c.inv=true; CHK(valToRaw(c,0)==3000); CHK(valToRaw(c,VMAX)==1000);
+  { Robot s; robotPreset(1,s); const int want[8]={64,0,127,64,64,0,64,64}; for(int c=0;c<8;++c){ CHK(s.start[c]==want[c]); CHK((startVal(s,c)*127+VMAX/2)/VMAX==want[c]); }   // default pose, and what a motor fader makes of it
+    CHK(startVal(s,0)==2048 && startVal(s,1)==0 && startVal(s,2)==VMAX);
+    const char* u="preset,soarm\nstart,10,20,200\n"; CHK(parseRobotCfg(u,strlen(u),s)); CHK(s.start[0]==10&&s.start[1]==20&&s.start[2]==127&&s.start[3]==64&&s.start[5]==0&&s.ch[5].tgt==Tgt::St);
+    const char* v="start,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16\n"; CHK(parseRobotCfg(v,strlen(v),s)); CHK(s.start[15]==16); }
   Robot q; const char* t="preset,soarm\nch,3,off,0\nch,7,pca,9,200,400,1\n";
   CHK(parseRobotCfg(t,strlen(t),q)); CHK(q.ch[2].tgt==Tgt::Off); CHK(q.ch[6].tgt==Tgt::Pca&&q.ch[6].id==9&&q.ch[6].inv&&q.ch[6].lo==200);
   CHK(q.ch[0].tgt==Tgt::St);

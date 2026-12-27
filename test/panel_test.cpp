@@ -65,7 +65,7 @@ int main() {
   p.onMidi(0xB0, 18, 66, h);      CHECK(h.is(7, "nudge 15 64"));           // encoder 8 of layer B -> channel 16
   p.onMidi(0x90, 32, 127, h);     CHECK(h.is(8, "toggle 5 8"));            // arm channel 9
   p.onMidi(0x90, 46, 100, h);     CHECK(h.is(9, "tr 10 0"));               // transport buttons also work on layer B
-  { Tx tx; p.sendInit(sendFn, &tx); CHECK(tx.m.empty());   // no CC127 mode switch: the panel stays as it is
+  { Tx tx; CHECK(p.initCount() == 0); CHECK(tx.m.empty());   // no CC127 mode switch: the panel stays as it is
     PanelState s; s.val[0] = 2048; s.arm[1] = true; s.recording = true;
     p.feedback(s, sendFn, &tx, true);
     bool ring = false, led = false, rec = false;
@@ -77,6 +77,61 @@ int main() {
   { Panel q; q.parse("kind,midi\nin,cc,1,rel,1,sign,10\nin,cc,2,rel,2,twos\nin,cc,3,rel,3,bin,1\nin,cc,4,jog,-,bin,40\n", 120); Mock m;
     q.onMidi(0xB0, 1, 3, m); q.onMidi(0xB0, 1, 65, m); q.onMidi(0xB0, 2, 126, m); q.onMidi(0xB0, 3, 70, m); q.onMidi(0xB0, 4, 62, m);
     CHECK(m.is(0, "nudge 0 30")); CHECK(m.is(1, "nudge 0 -10")); CHECK(m.is(2, "nudge 1 -64")); CHECK(m.is(3, "nudge 2 6")); CHECK(m.is(4, "jog -80 0")); }
+  // ---- X-Touch Compact ----
+  h.log.clear(); load(p, "X-Touch Compact"); CHECK(p.matches(0x1397, 0x00b2));
+  p.onMidi(0xB0, 3, 127, h);      CHECK(h.log.empty());                    // fader moved by its motor: ignored
+  p.onMidi(0xB0, 103, 127, h); p.onMidi(0xB0, 109, 127, h); CHECK(h.log.empty());   // hand on faders 3 and 9
+  p.onMidi(0xB0, 3, 127, h);      CHECK(h.is(0, "val 2 4095"));            // fader 3
+  p.onMidi(0xB0, 9, 0, h);        CHECK(h.is(1, "gain 0 0"));              // master fader
+  p.onMidi(0xB0, 10, 5, h); p.onMidi(0xB0, 10, 90, h); CHECK(h.log.size() == 2);   // encoder 1 must never touch the gain (it would with the Mini profile)
+  p.onMidi(0xB0, 25, 10, h); p.onMidi(0xB0, 25, 11, h); CHECK(h.is(2, "nudge 15 32"));   // encoder 16
+  p.onMidi(0xB0, 101, 127, h);    CHECK(h.log.size() == 3);                // fader touch: ignored
+  p.onMidi(0x90, 47, 127, h);     CHECK(h.is(3, "toggle 5 7"));            // button under fader 8 = arm 8
+  p.onMidi(0x90, 47, 0, h);       CHECK(h.log.size() == 4);
+  p.onMidi(0x90, 54, 127, h);     CHECK(h.is(4, "tr 10 0"));
+  p.onMidi(0x90, 48, 127, h); p.onMidi(0x80, 48, 0, h); CHECK(h.log.size() == 6 && h.is(5, ("tr " + std::to_string((int)Act::Torque) + " 0").c_str()));   // one press = one toggle
+  { Src src; uint16_t num; Act act; uint8_t ch;                             // channel buttons only do channel things, and for their own column
+    for (int i = 0; p.inRule(i, src, num, act, ch); ++i) if (src == Src::Note && num < 48) { CHECK(act == Act::Arm || act == Act::Mute || act == Act::Solo); if (num >= 16) CHECK(ch == num % 8 + 1); } }
+  { Tx tx; CHECK(p.initCount() == 2); for (int i = 0; i < 2; ++i) CHECK(p.sendInit(i, sendFn, &tx));        // layer B, then A, on the global channel
+    CHECK(tx.m.size() == 2 && tx.m[0][0] == 0xC1 && tx.m[0][1] == 1 && tx.m[1][0] == 0xC1 && tx.m[1][1] == 0); }
+  { Tx tx; PanelState s; s.torque = false; p.feedback(s, sendFn, &tx, true); bool off = false; for (auto& m : tx.m) off |= m[0] == 0x90 && m[1] == 48 && m[2] == 0; CHECK(off); }
+  { Tx tx; PanelState s; for (int c = 0; c < CH; ++c) s.val[c] = VMAX; s.arm[0] = s.solo[0] = s.mute[0] = s.playing = true;
+    p.feedback(s, sendFn, &tx, true); int hit = 0;
+    for (auto& m : tx.m) {
+      if ((m[0] & 0xF0) == 0xB0) { if (m[1] <= 9) { CHECK(m[1] != 1 && m[1] != 3 && m[1] != 9); CHECK(m[2] == 127); continue; }   // motor faders, except the touched 1, 3 and 9
+        CHECK(m[1] >= 26 && m[1] <= 41); CHECK(m[2] == 13); }   // rings, never the ring mode (10-25)
+      else { CHECK(m[0] == 0x90 && m[1] >= 16 && m[1] <= 54 && m[2] <= 1); if (m[2] && (m[1] == 40 || m[1] == 24 || m[1] == 16 || m[1] == 54)) ++hit; }
+    }
+    CHECK(hit == 4); }
+  { // motor faders: follow, let go on touch, return on release, no buzz, graph override
+    auto cc = [](Tx& t, int n) { int v = -1; for (auto& m : t.m) if ((m[0] & 0xF0) == 0xB0 && m[1] == n) v = m[2]; return v; };
+    Panel q; load(q, "X-Touch Compact"); CHECK(q.motorCount() == 9); PanelState s; s.val[1] = 2048; s.gain = 500;
+    { Tx t; q.feedback(s, sendFn, &t, true); CHECK(cc(t, 2) == 64 && cc(t, 9) == 63); }
+    for (int v = 0; v < 128; ++v) { Panel r; load(r, "X-Touch Compact"); PanelState u; u.val[1] = (uint16_t)(v * VMAX / 127); u.gain = (uint16_t)(v * 1000 / 127);
+      Tx t; r.feedback(u, sendFn, &t, true); CHECK(cc(t, 2) == v && cc(t, 9) == v); }     // a position set by hand comes back as the same position
+    { Tx t; q.feedback(s, sendFn, &t, true); CHECK(cc(t, 2) == -1); }                    // refresh does not repeat motors
+    s.val[1] = 2063; { Tx t; q.feedback(s, sendFn, &t, false); CHECK(cc(t, 2) == -1); }
+    s.val[1] = 2080; { Tx t; q.feedback(s, sendFn, &t, false); CHECK(cc(t, 2) == -1); }  // just over the edge: hold
+    s.val[1] = 2100; { Tx t; q.feedback(s, sendFn, &t, false); CHECK(cc(t, 2) == 65); }
+    CHECK(q.passes(0xB0, 102, 127) && q.passes(0xB0, 2, 9)); s.val[1] = 4095;
+    { Tx t; q.feedback(s, sendFn, &t, true); CHECK(cc(t, 2) == -1); }                    // hand on it
+    q.passes(0xB0, 102, 0); CHECK(!q.passes(0xB0, 2, 9)); { Tx t; q.feedback(s, sendFn, &t, false); CHECK(cc(t, 2) == 127); }
+    s.motor[1] = 0; { Tx t; q.feedback(s, sendFn, &t, false); CHECK(cc(t, 2) == 0); }
+    q.resync(); { Tx t; q.feedback(s, sendFn, &t, false); CHECK(cc(t, 2) == 0 && cc(t, 1) >= 0); } }
+  // ---- BCF2000: latching buttons ('tog') ----
+  h.log.clear(); load(p, "BCF2000"); CHECK(p.matches(0x1397, 0x00bc));
+  p.onMidi(0xB0, 81, 127, h);     CHECK(h.is(0, "val 0 4095"));
+  p.onMidi(0xB0, 1, 0, h);        CHECK(h.is(1, "val 8 0"));
+  p.onMidi(0xB0, 65, 127, h);     CHECK(h.is(2, "toggle 5 0"));
+  p.onMidi(0xB0, 65, 0, h);       CHECK(h.is(3, "toggle 5 0"));            // second press sends 0 and must count too
+  p.onMidi(0xB0, 91, 127, h); p.onMidi(0xB0, 91, 0, h); CHECK(h.is(4, "tr 10 0") && h.is(5, "tr 10 0"));
+  { Tx tx; PanelState s; p.feedback(s, sendFn, &tx, true); for (auto& m : tx.m) CHECK(m[0] == 0xB0 && !(m[1] >= 81 && m[1] <= 88)); }
+  // ---- sample/panels/*.map of the new panels = the built-in text (run from the project folder) ----
+  { const char* f[][2] = {{"sample/panels/xtouch_compact.map", "X-Touch Compact"}, {"sample/panels/bcf2000.map", "BCF2000"}};
+    for (auto& x : f) { FILE* fp = fopen(x[0], "rb"); if (!fp) { printf("skipped %s\n", x[0]); continue; }
+      std::string t; int c; while ((c = fgetc(fp)) != EOF) t += (char)c; fclose(fp);
+      bool same = false; for (int i = 0; i < BUILTIN_PROFILE_COUNT; ++i) if (!strcmp(BUILTIN_PROFILES[i].name, x[1])) same = t == BUILTIN_PROFILES[i].text;
+      CHECK(same); CHECK(t.size() < 6144); } }
   // ---- channel filter + broken lines ----
   { Panel q; q.parse("chan,3\nin,cc,1,val,1\nbogus line\nin,cc,2,val,99\nin,xx,1,val,1\n", 100); Mock m;
     CHECK(q.errors() == 3); q.onMidi(0xB0, 1, 127, m); CHECK(m.log.empty()); q.onMidi(0xB2, 1, 127, m); CHECK(m.log.size() == 1); }

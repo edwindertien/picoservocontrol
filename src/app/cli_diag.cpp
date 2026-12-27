@@ -2,6 +2,10 @@
 // Reached through the CLI:  diag <name>.   Output goes to Serial.
 #include <Arduino.h>
 #include <Wire.h>
+#include <hardware/uart.h>
+#include <hardware/gpio.h>
+#include <hardware/timer.h>
+#include <hardware/structs/sio.h>
 #include "../config.h"
 #include "../app_state.h"
 #include "../drivers/servo_bus.h"
@@ -274,11 +278,128 @@ void Cli::diag_stRaw(uint8_t id) {
 #endif
 }
 
+// Receive side only, nothing is sent on the bus: 1) UART in internal loopback, 2) watch the RX pin while someone pulls the signal wire low.
+void Cli::diag_stRx() {
+#if defined(BOARD_ANIM_PICO2W)
+  while (SERVO_SERIAL.read() != -1) {}
+  digitalWrite(HW::SERVO_DE_PIN, HIGH); delayMicroseconds(50); int enH = gpio_get(HW::SERVO_DE_PIN);   // real level on the pin, not the value we wrote
+  digitalWrite(HW::SERVO_DE_PIN, LOW);  delayMicroseconds(50); int enL = gpio_get(HW::SERVO_DE_PIN);   // stays low: buffer in receive; what the UART sends below stays off the bus
+  Serial.printf("0) direction pin GP%d: send -> %s, receive -> %s: %s\n", (int)HW::SERVO_DE_PIN, enH ? "HIGH" : "LOW", enL ? "HIGH" : "LOW", enH && !enL ? "OK" : "FAILED (stuck)");
+  hw_set_bits(&uart_get_hw(uart1)->cr, UART_UARTCR_LBE_BITS);
+  const uint8_t t[4] = {0x55, 0xA3, 0x00, 0xFF}; uint8_t r[4] = {0}; int n = 0;
+  SERVO_SERIAL.write(t, 4); SERVO_SERIAL.flush();
+  uint32_t t0 = millis(); while (millis() - t0 < 10) { int c = SERVO_SERIAL.read(); if (c >= 0 && n < 4) r[n++] = (uint8_t)c; }
+  hw_clear_bits(&uart_get_hw(uart1)->cr, UART_UARTCR_LBE_BITS);
+  Serial.printf("1) UART receiver (internal loopback): %s\n", n == 4 && !memcmp(t, r, 4) ? "OK" : "FAILED");
+  Serial.printf("   GP%u function %d (UART = %d)\n", HW::SERVO_RX_PIN, (int)gpio_get_function(HW::SERVO_RX_PIN), (int)GPIO_FUNC_UART);
+  Serial.printf("2) 15 s: connect the signal pin of the ST port to GND through 1k and HOLD it about 5 s (servos unplugged) ...\n");
+  uint32_t low = 0, edges = 0, all = 0, since = 0, longest = 0; bool last = gpio_get(HW::SERVO_RX_PIN);
+  for (t0 = millis(); millis() - t0 < 15000;) { bool v = gpio_get(HW::SERVO_RX_PIN); ++all; if (!v) ++low; if (v != last) { ++edges; last = v; since = micros(); } if (!v && edges && micros() - since > longest) longest = micros() - since; if ((all & 1023) == 0 && keyPressed()) break; }
+  while (SERVO_SERIAL.read() != -1) {}
+  Serial.printf("   RX pin: %lu change(s), longest low %lu ms, low %lu%% of the time -> %s\n", (unsigned long)edges, (unsigned long)(longest / 1000), (unsigned long)(all ? (uint64_t)low * 100 / all : 0), edges ? "the signal reaches the Pico" : "nothing reaches the Pico");
+#else
+  Serial.println(F("(animation board only)"));
+#endif
+}
+
+#if defined(BOARD_ANIM_PICO2W)
+// Runs from RAM with interrupts off: releases the bus after the last bit and samples the RX pin as fast as the loop goes.  Returns the time taken in us.
+static uint8_t s_cap[2400];
+static uint32_t __not_in_flash_func(captureRx)(uint32_t enMask, uint32_t rxPin, uint32_t samples) {
+  while (uart_get_hw(uart1)->fr & UART_UARTFR_BUSY_BITS) {}
+  sio_hw->gpio_clr = enMask;
+  uint32_t t0 = timer_hw->timerawl;
+  for (uint32_t i = 0; i < samples; ++i) s_cap[i] = (uint8_t)((sio_hw->gpio_in >> rxPin) & 1u);
+  return timer_hw->timerawl - t0;
+}
+#endif
+
+// One ping (or a position read) per call: the answer as a list of levels with their length in us, and what a software UART makes of it.
+void Cli::diag_stCapture(uint8_t id, bool readPos) {
+#if defined(BOARD_ANIM_PICO2W)
+  uint8_t pk[8] = { 0xFF, 0xFF, id, 0x02, 0x01, 0, 0, 0 }; int len = 6;
+  if (readPos) { pk[3] = 4; pk[4] = 2; pk[5] = 56; pk[6] = 2; len = 8; }
+  uint8_t sum = 0; for (int i = 2; i < len - 1; ++i) sum += pk[i];
+  pk[len - 1] = (uint8_t)~sum;
+  while (SERVO_SERIAL.read() != -1) {}
+  digitalWrite(HW::SERVO_DE_PIN, HIGH);
+  SERVO_SERIAL.write(pk, len);
+  noInterrupts(); uint32_t us = captureRx(1u << HW::SERVO_DE_PIN, HW::SERVO_RX_PIN, sizeof s_cap); interrupts();
+  uint8_t b[16]; int nb = 0, c; delay(2); while ((c = SERVO_SERIAL.read()) >= 0 && nb < 16) b[nb++] = (uint8_t)c;
+  const float dt = (float)us / sizeof s_cap;
+  Serial.printf("id %u %s, %.2f us/sample, %lu us:", id, readPos ? "read" : "ping", dt, (unsigned long)us);
+  uint32_t from = 0; int runs = 0;
+  for (uint32_t i = 1; i <= sizeof s_cap; ++i) if (i == sizeof s_cap || s_cap[i] != s_cap[from]) { if (runs++ < 60) Serial.printf(" %c%.1f", s_cap[from] ? 'H' : 'L', (i - from) * dt); from = i; }
+  Serial.print("\n   from the samples:");
+  const float bit = 1e6f / st3215Bus.currentBaud() / dt;
+  for (uint32_t i = 1; i < sizeof s_cap; ++i) if (s_cap[i - 1] && !s_cap[i]) {
+    if (i + 9.5f * bit >= sizeof s_cap) break;
+    uint8_t v = 0; for (int k = 0; k < 8; ++k) v |= s_cap[(uint32_t)(i + (1.5f + k) * bit)] << k;
+    bool stop = s_cap[(uint32_t)(i + 9.5f * bit)];
+    Serial.printf(" %02X%s", v, stop ? "" : "(no stop bit)"); i += (uint32_t)(9.4f * bit);
+  }
+  Serial.print("   UART:"); for (int i = 0; i < nb; ++i) Serial.printf(" %02X", b[i]);
+  Serial.println(nb ? "" : " nothing");
+#else
+  (void)id; (void)readPos;
+#endif
+}
+
+// Do the servos become readable at a lower speed?  Nothing is stored; the bus ends at the station's running speed.
+void Cli::diag_stSpeed() {
+#if defined(BOARD_ANIM_PICO2W)
+  const int idx[4] = {0, 1, 2, 4};                          // 1M, 500k, 250k, 115200
+  for (int k = 0; k < 4; ++k) {
+    st3215Bus.switchAllBaudTemp(idx[k]);
+    Serial.printf("%7lu baud:", (unsigned long)st3215Bus.currentBaud());
+    for (int id = 1; id <= 6; ++id) {
+      int ok = 0, pos = -1; for (int i = 0; i < 20; ++i) { int p = st3215Bus.readPosition((uint8_t)id); if (p >= 0) { ++ok; pos = p; } }
+      Serial.printf("  id%d %d/20", id, ok); if (ok) Serial.printf(" pos %d", pos);
+    }
+    Serial.println();
+  }
+  st3215Bus.switchAllBaudTemp(HW::SERVO_RUN_BAUD_IDX);
+  Serial.printf("bus back at %lu baud\n", (unsigned long)st3215Bus.currentBaud());
+#endif
+}
+
+// What the RX pin does right after a ping: level changes with their times, next to the bytes the UART made of them.  No servo is moved.
+void Cli::diag_stScope(uint8_t id) {
+#if defined(BOARD_ANIM_PICO2W)
+  const int en = HW::SERVO_DE_PIN, rx = HW::SERVO_RX_PIN; constexpr int ME = 64;
+  static uint16_t at[ME]; int withEdges = 0, withBytes = 0, shown = 0;
+  uint8_t pk[6] = { 0xFF, 0xFF, id, 0x02, 0x01, (uint8_t)~(id + 0x02 + 0x01) };
+  for (int k = 0; k < 50; ++k) {
+    while (SERVO_SERIAL.read() != -1) {}
+    digitalWrite(en, HIGH);
+    SERVO_SERIAL.write(pk, sizeof pk);
+    noInterrupts();
+    SERVO_SERIAL.flush(); digitalWrite(en, LOW);
+    uint32_t t0 = micros(), t; int n = 0; bool first = gpio_get(rx), last = first;
+    while ((t = micros() - t0) < 2000) { bool v = gpio_get(rx); if (v != last) { last = v; if (n < ME) at[n++] = (uint16_t)t; } }
+    interrupts();
+    uint8_t b[16]; int nb = 0, c; while ((c = SERVO_SERIAL.read()) >= 0 && nb < 16) b[nb++] = (uint8_t)c;
+    if (n) ++withEdges; if (nb) ++withBytes;
+    if (k == 0 || (n && shown < 3)) {
+      if (n) ++shown;
+      Serial.printf("ping %d: starts %s, %d change(s) at us:", k + 1, first ? "HIGH" : "LOW", n);
+      for (int i = 0; i < n && i < 24; ++i) Serial.printf(" %u", at[i]);
+      Serial.printf("  | %d byte(s):", nb); for (int i = 0; i < nb; ++i) Serial.printf(" %02X", b[i]);
+      Serial.println();
+    }
+    delay(5);
+  }
+  Serial.printf("id %u, %lu baud, 50 pings: activity on the RX pin after %d, bytes received after %d\n", id, (unsigned long)st3215Bus.currentBaud(), withEdges, withBytes);
+#else
+  (void)id; Serial.println(F("(animation board only)"));
+#endif
+}
+
 // 500 pings, 10 ms apart, for a scope or logic analyser on the bus / EN pin.
 void Cli::diag_stTx(uint8_t id) {
   Serial.printf("sending 500 pings to id %u (5 s) - probe the bus and EN (GP%d)\n", id, (int)HW::SERVO_DE_PIN);
   int ok = 0;
-  for (int i = 0; i < 500; ++i) { if (st3215Bus.ping(id)) ++ok; delay(10); if (Serial.available()) break; }
+  for (int i = 0; i < 500; ++i) { if (st3215Bus.ping(id)) ++ok; delay(10); if (keyPressed()) break; }
   Serial.printf("%d answered\n", ok);
 }
 
@@ -292,7 +413,7 @@ void Cli::diag_stAutobaud(int lo, int hi) {
     int here = 0;
     for (int id = lo; id <= hi; ++id) { if (st3215Bus.ping((uint8_t)id)) { Serial.printf(" %d", id); ++here; ++found; } }
     Serial.println(here ? "" : " -");
-    if (Serial.available()) { Serial.println(F("(aborted)")); break; }
+    if (keyPressed()) { Serial.println(F("(aborted)")); break; }
   }
   st3215Bus.setBaud(keep);
   Serial.printf("%d answer(s); bus restored to %lu baud\n", found, (unsigned long)keep);

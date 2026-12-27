@@ -43,7 +43,7 @@ const Cli::Cmd Cli::CMDS[] = {
                                    "live monitor of every MIDI / HID event; inject a message as if it came from the panel; send one to the panel (LED test)" },
   { "usb",     &Cli::cmdUsb,       "usb",                                "USB host devices and MIDI ports" },
   { "panel",   &Cli::cmdPanel,     "panel list | use <n|name> | show | check <n|name> | init | reload",
-                                   "controller profiles (built-in and /panels/*.map on the SD card)" },
+                                   "controller profiles (built-in and /panels/*.map on the disk)" },
   { "robot",   &Cli::cmdRobot,     "robot | preset <n|name> | range [auto|full] | set <ch> <st|pca|off> [id [lo hi [inv]]] | save | cfg",
                                    "which servo each animation channel drives" },
   { "anim",    &Cli::cmdAnim,      "anim on|off",                        "start / stop servo output of the station (same as opening the Animation screen)" },
@@ -53,6 +53,7 @@ const Cli::Cmd Cli::CMDS[] = {
   { "home",    &Cli::cmdTransport, "home",                               "rewind to 0 and return to live control" },
   { "loop",    &Cli::cmdTransport, "loop [on|off]",                      "loop playback" },
   { "teach",   &Cli::cmdTransport, "teach [on|off]",                     "hand-guiding (off at start): ON arms the ST3215 joints and releases them (limp) so you can move them by hand and the panel follows; recording keeps them limp. Disarm a joint to keep it stiff" },
+  { "torque",  &Cli::cmdTransport, "torque [on|off]",                    "servo torque of all ST3215 joints: OFF releases every joint (the arm drops!) and stops playback; ON holds the pose they are in" },
   { "step",    &Cli::cmdTransport, "step f|b [ms]",                      "move the playhead (default 100 ms)" },
   { "seek",    &Cli::cmdTransport, "seek <ms>",                          "playhead to an absolute time" },
   { "arm",     &Cli::cmdChannel,   "arm <ch|all> [on|off]",              "arm channel(s) for recording" },
@@ -61,16 +62,18 @@ const Cli::Cmd Cli::CMDS[] = {
   { "set",     &Cli::cmdSet,       "set <ch> <0..4095>",                 "set a live value (ignores the panel take-over window)" },
   { "gain",    &Cli::cmdGain,      "gain [0..100]",                      "master gain = servo torque limit in percent (ST3215)" },
   { "map",     &Cli::cmdMap,       "map | list | ls | load <name> | save <name> | demo | on | off | show | set <id> <0..1> | param <id> <key> <v> | info | put <n> | get | watch on [hz]|off",
-                                   "mapping graph from the editor (/maps/*.json on the SD card; /maps/default.json loads at boot)" },
-  { "wifi",    &Cli::cmdWifi,      "wifi [on|off|status]",               "mapping editor on the Pico's own Wi-Fi access point (SSID / password / auto-start from /wifi.txt on the SD card)" },
+                                   "mapping graph from the editor (/maps/*.json on the disk: SD card or flash; /maps/default.json loads at boot)" },
+  { "wifi",    &Cli::cmdWifi,      "wifi [on|off|status] | config | ssid <name> | pass <password> | mode ap|join | auto on|off | scan | reload",
+                                   "mapping editor over Wi-Fi (own access point, or join a network). Settings live in /wifi.txt on the disk; ssid/pass/mode/auto save it at once, reconnect ('wifi off', 'wifi on') to apply. Quote names with spaces: wifi ssid \"My Net\"" },
   { "crsf",    &Cli::cmdCrsf,      "crsf [on|off|rate <hz>]",            "ELRS handset output: channels of robot preset 'crsf' go to the BetaFPV module (TTL / AX12 port J6/J21, GP16/GP17, EN GP22); no argument = status" },
-  { "disk",    &Cli::cmdDisk,      "disk [on|off]",                      "SD card as a USB drive on the PC (MSC); leaving = reboot. Stops the station while active" },
+  { "disk",    &Cli::cmdDisk,      "disk | use sd|flash | format | force on|off | on | off",
+                                   "storage: SD card (preferred) or the Pico's flash (fallback without a card). 'use' switches, 'format' erases the flash. Flash writes are refused while a USB device is on the USB-A port (they pause the USB host); 'force on' allows them anyway (test). 'on' = SD card as a USB drive on the PC (MSC); 'off' = reboot" },
   { "fb",      &Cli::cmdFb,        "fb [on|off]",                        "MIDI feedback to the panel (LED rings / buttons / faders follow the robot); no argument = show state" },
   { "lat",     &Cli::cmdLat,       "lat on|off|reset|show",              "timing probe: panel event -> servo write (USB, loop wait, frame wait, bus time), loop stalls, frame jitter" },
-  { "take",    &Cli::cmdTake,      "take list | load <n|name> | save | new | rm <n|name> | info", "takes on the SD card" },
-  { "st",      &Cli::cmdSt,        "st ping <id> | scan [lo hi] | autobaud [lo hi] | raw [id] | tx [id] | read <id> | torque <id> on|off | pos <id> <0..4095> [spd [acc]] | baud [n] | reg <id> <addr>",
+  { "take",    &Cli::cmdTake,      "take list | load <n|name> | save | new | rm <n|name> | info", "takes on the disk (SD card or flash)" },
+  { "st",      &Cli::cmdSt,        "st ping <id> | scan [lo hi] | autobaud [lo hi] | raw [id] | tx [id] | rx | scope [id] | speed | read <id> | torque <id> on|off | pos <id> <0..4095> [spd [acc]] | baud [n] | reg <id> <addr>",
                                    "ST3215 bus tools; 'raw' is the wiring probe (tests both EN polarities and shows the bytes on the wire)" },
-  { "sd",      &Cli::cmdSd,        "sd info | ls [path] | cat <path>",   "micro-SD card" },
+  { "sd",      &Cli::cmdSd,        "sd info | ls [path] | cat <path>",   "files on the selected disk (SD card or flash, see 'disk')" },
   { "diag",    &Cli::cmdDiag,      "diag i2c|enc|de|dxl2 ping|dxl2 bcast|dxl2 bauds|dxl2 wiz|dxl1 ping|dxl1 raw|sc09",
                                    "raw bus / hardware diagnostics" },
   { "enc",     &Cli::cmdEnc,       "enc | enc edges <1..8>",             "encoder: show / set quadrature edges per click (menu steps per detent), live" },
@@ -205,8 +208,8 @@ void Cli::cmdStatus(int, char**) {
   Serial.printf("USB host: %s, devices %d, MIDI port %s\n", usbHost.ready() ? "running" : "off", usbHost.connectedCount(), usbHost.midiMounted() ? "open" : "closed");
 #if defined(BOARD_ANIM_PICO2W)
   AnimStation& a = animStation;
-  Serial.printf("SD %s (%d takes)   PCA9685 %s   servo output %s\n", a._store.mounted() ? "mounted" : "NOT mounted", a._store.count(), a._pcaOk ? "ok" : "MISSING", a._servoIo ? "ON" : "off (open Animation or 'anim on')");
-  Serial.printf("robot: %s   teach %s   gain %d%%   ST errors %u\n", a._robot.name, a._teach ? "on" : "off", (a._gain + 5) / 10, a._stErr);
+  Serial.printf("disk %s (%d takes)   PCA9685 %s   servo output %s\n", a._store.mounted() ? a._store.diskName() : "NONE", a._store.count(), a._pcaOk ? "ok" : "MISSING", a._servoIo ? "ON" : "off (open Animation or 'anim on')");
+  Serial.printf("robot: %s   torque %s   teach %s   gain %d%%   ST errors %u\n", a._robot.name, a._torqueOff ? "OFF" : "on", a._teach ? "on" : "off", (a._gain + 5) / 10, a._stErr);
   Serial.printf("panel: MIDI '%s'", a._midiProf >= 0 ? a._prof[a._midiProf].name : "-");
   Serial.printf("   HID '%s'\n", a._hidProf >= 0 ? a._prof[a._hidProf].name : "-");
   const char* st = a._eng.state() == Engine::State::Rec ? "REC" : a._eng.state() == Engine::State::Play ? "PLAY" : "stop";
@@ -313,7 +316,7 @@ void Cli::cmdPanel(int argc, char** argv) {
     Serial.printf("'%s': %s, %d input rules, %d output rules, %d usb ids, %d rejected line(s)\n", tmp.name(), tmp.isHid() ? "HID" : "MIDI", tmp.inCount(), tmp.outCount(), tmp.usbCount(), tmp.errors());
     if (tmp.errLine()) Serial.printf("  first error: line %d: %s\n", tmp.errLine(), tmp.errText());
   }
-  else if (!strcasecmp(argv[1], "init")) { if (a._midiProf >= 0) { a._pm.sendInit(AnimStation::sendTrampoline, &a); a._forceFb = true; Serial.println(F("init messages + full LED refresh queued")); } else Serial.println(F("no MIDI panel active")); }
+  else if (!strcasecmp(argv[1], "init")) { if (a._midiProf >= 0) { a.startInit(); Serial.println(F("init messages + full LED refresh queued")); } else Serial.println(F("no MIDI panel active")); }
   else if (!strcasecmp(argv[1], "reload")) { a.buildProfileList(); Serial.printf("%d profiles\n", a._nProf); }
   else usage("panel list | use <n|name> | show | check <n|name> | init | reload");
 #else
@@ -356,9 +359,11 @@ void Cli::cmdRobot(int argc, char** argv) {
     Serial.println(F("set (not saved yet: 'robot save')"));
   }
   else if (!strcasecmp(argv[1], "save")) {
-    static char buf[512]; int n = snprintf(buf, sizeof buf, "preset,%s\n", robotPresetFile(a._robotIdx));
+    static char buf[512]; int n = snprintf(buf, sizeof buf, "preset,%s\nstart", robotPresetFile(a._robotIdx));
+    for (int c = 0; c < CH; ++c) n += snprintf(buf + n, sizeof buf - n, ",%u", a._robot.start[c]);
+    n += snprintf(buf + n, sizeof buf - n, "\n");
     for (int c = 0; c < CH && n < (int)sizeof buf - 48; ++c) { const ChanCfg& k = a._robot.ch[c]; n += snprintf(buf + n, sizeof buf - n, "ch,%d,%s,%u,%u,%u,%d\n", c + 1, k.tgt == Tgt::St ? "st" : k.tgt == Tgt::Pca ? "pca" : k.tgt == Tgt::Crsf ? "crsf" : "off", k.id, k.lo, k.hi, k.inv ? 1 : 0); }
-    Serial.println(a._store.writeText("/anim/robot.cfg", buf) ? F("saved /anim/robot.cfg") : F("write failed (SD?)"));
+    if (a._store.writeText("/anim/robot.cfg", buf)) Serial.printf("saved /anim/robot.cfg (%s)\n", a._store.diskName()); else Serial.printf("write failed: %s\n", a._store.lastError());
   }
   else if (!strcasecmp(argv[1], "cfg")) {
     static char buf[512]; size_t n;
@@ -393,6 +398,7 @@ void Cli::cmdTransport(int argc, char** argv) {
   else if (!strcasecmp(c, "home")) a.transport(Act::Home);
   else if (!strcasecmp(c, "loop")) { if (argc >= 2) a._eng.loop = isOn(argv[1]); else a._eng.loop = !a._eng.loop; Serial.printf("loop %s\n", a._eng.loop ? "on" : "off"); return; }
   else if (!strcasecmp(c, "teach")) { bool want = argc >= 2 ? isOn(argv[1]) : !a._teach; if (want != a._teach) a.transport(Act::Teach); Serial.printf("teach %s\n", a._teach ? "on" : "off"); return; }
+  else if (!strcasecmp(c, "torque")) { bool on = !a._torqueOff, want = argc >= 2 ? isOn(argv[1]) : !on; if (want != on) a.transport(Act::Torque); Serial.printf("torque %s\n", a._torqueOff ? "OFF" : "on"); return; }
   else if (!strcasecmp(c, "step")) { NEED(2, "step f|b [ms]"); long ms = 100; if (argc >= 3) parseNum(argv[2], ms); a._eng.step(argv[1][0] == 'b' ? -1 : +1, (uint32_t)ms, now); a.invalidatePickup(); }
   else if (!strcasecmp(c, "seek")) { NEED(2, "seek <ms>"); long ms; if (!parseNum(argv[1], ms) || ms < 0) { usage("seek <ms>"); return; } a._eng.seek((uint32_t)ms, now); a.invalidatePickup(); }
   const char* st = a._eng.state() == Engine::State::Rec ? "REC" : a._eng.state() == Engine::State::Play ? "PLAY" : "stop";
@@ -503,8 +509,33 @@ void Cli::cmdWifi(int argc, char** argv) {
 #if defined(BOARD_ANIM_PICO2W)
   AnimWeb& w = animWeb(); char m[120];
   const char* sub = argc >= 2 ? argv[1] : "status";
+  auto save = [&]() { bool ok = w.saveConfig(m, sizeof m); Serial.printf("%s%s%s\n", ok ? "" : "NOT saved: ", m, ok && w.running() ? "  (reconnect to apply: wifi off, wifi on)" : ""); };
   if (!strcasecmp(sub, "on")) { bool ok = w.begin(m, sizeof m); Serial.printf("%s%s\n", ok ? "wifi: " : "wifi FAILED: ", m); return; }
   if (!strcasecmp(sub, "off")) { w.end(); Serial.println(F("wifi: off")); return; }
+  if (!strcasecmp(sub, "config")) {
+    Serial.printf("ssid '%s'  password '%s'  mode %s  autostart %s   (/wifi.txt on %s)\n", w.cfgSsid(), w.cfgPass(),
+                  w.cfgJoin() ? "join (falls back to access point AnimStation / animation)" : "access point", w.cfgAuto() ? "on" : "off", animStation._store.diskName());
+    return;
+  }
+  if (!strcasecmp(sub, "ssid")) { NEED(3, "wifi ssid <name>   (quote names with spaces)"); if (!w.setSsid(argv[2])) { Serial.println(F("SSID: 1..32 characters")); return; } save(); return; }
+  if (!strcasecmp(sub, "pass")) { NEED(3, "wifi pass <password>"); if (!w.setPass(argv[2])) { Serial.println(F("password: 8..63 characters")); return; } save(); return; }
+  if (!strcasecmp(sub, "mode")) {
+    NEED(3, "wifi mode ap|join");
+    if (!strcasecmp(argv[2], "ap")) w.setJoin(false); else if (!strcasecmp(argv[2], "join")) w.setJoin(true); else { usage("wifi mode ap|join"); return; }
+    save(); return;
+  }
+  if (!strcasecmp(sub, "auto")) { NEED(3, "wifi auto on|off"); if (isOn(argv[2])) w.setAuto(true); else if (isOff(argv[2])) w.setAuto(false); else { usage("wifi auto on|off"); return; } save(); return; }
+  if (!strcasecmp(sub, "reload")) { w.reloadConfig(); Serial.printf("reloaded /wifi.txt from %s\n", animStation._store.diskName()); return; }
+  if (!strcasecmp(sub, "scan")) {
+    if (!w.startScan(m, sizeof m)) { Serial.printf("scan: %s\n", m); return; }
+    Serial.print(F("scanning"));
+    for (uint32_t t0 = millis(); w.scanState() == AnimWeb::SCAN_BUSY && millis() - t0 < 15000; ) { w.tick(); delay(100); Serial.print('.'); }
+    Serial.println();
+    if (w.scanState() != AnimWeb::SCAN_DONE) { Serial.println(F("scan failed")); return; }
+    for (int i = 0; i < w.scanCount(); ++i) Serial.printf("  %4d dBm  %s%s\n", w.scanRssi(i), w.scanSsid(i), strcmp(w.scanSsid(i), w.cfgSsid()) ? "" : "   <- configured");
+    Serial.printf("%d networks; pick one with: wifi ssid \"name\", wifi pass <password>, wifi mode join\n", w.scanCount());
+    return;
+  }
   w.status(m, sizeof m); Serial.printf("wifi: %s\n", m);
 #else
   Serial.println(F("not available in this build"));
@@ -524,8 +555,8 @@ void Cli::cmdFb(int argc, char** argv) {
                 usbHost.midiMounted() ? "mounted" : "not mounted", a._midiProf >= 0 ? a._pm.outCount() : 0, (int)AnimStation::feedbackMs());
   Serial.printf("  periods %lu, queued %lu, refused %lu, last %02X %02X %02X; channel 1 value %u (ring %d)\n", (unsigned long)a._fbRuns, (unsigned long)a._fbSent,
                 (unsigned long)a._fbRefused, a._fbLast[0], a._fbLast[1], a._fbLast[2], (unsigned)a._eng.out[0], 1 + (int)(((int32_t)a._eng.out[0] * 12 + 2047) / 4095));
-  Serial.printf("  USB core 1: popped %lu, written %lu, short %lu, no-device %lu\n", (unsigned long)usbHost.txPopped, (unsigned long)usbHost.txWritten,
-                (unsigned long)usbHost.txShort, (unsigned long)usbHost.txNoDev);
+  Serial.printf("  USB core 1: popped %lu, written %lu, rejected %lu, no-device %lu, waits %lu\n", (unsigned long)usbHost.txPopped, (unsigned long)usbHost.txWritten,
+                (unsigned long)usbHost.txShort, (unsigned long)usbHost.txNoDev, (unsigned long)usbHost.txWait);
 #else
   Serial.println(F("not available in this build"));
 #endif
@@ -534,8 +565,33 @@ void Cli::cmdFb(int argc, char** argv) {
 void Cli::cmdDisk(int argc, char** argv) {
 #if defined(BOARD_ANIM_PICO2W)
   AnimStation& a = animStation; char msg[64];
+  Store& s = a._store;
+  if (argc >= 2 && !strcasecmp(argv[1], "use")) {
+    NEED(3, "disk use sd|flash");
+    if (a._eng.state() != Engine::State::Stop) { Serial.println(F("stop the take first")); return; }
+    bool ok;
+    if (!strcasecmp(argv[2], "sd")) ok = s.retrySd();
+    else if (!strcasecmp(argv[2], "flash")) ok = s.use(Disk::Flash);
+    else { usage("disk use sd|flash"); return; }
+    if (!ok) { Serial.println(F("no SD card found")); return; }
+    a.diskChanged();
+    Serial.printf("using %s: %d takes, %d panel profiles\n", s.diskName(), s.count(), a._nProf);
+    return;
+  }
+  if (argc >= 2 && !strcasecmp(argv[1], "format")) { bool ok = s.formatFlash(msg, sizeof msg); Serial.println(msg); if (ok && s.disk() == Disk::Flash) a.diskChanged(); return; }
+  if (argc >= 2 && !strcasecmp(argv[1], "force")) {
+    if (argc >= 3) Store::forceFlashWrites = isOn(argv[2]);
+    Serial.printf("flash writes with a USB device attached: %s\n", Store::forceFlashWrites ? "ALLOWED (test: watch the USB device during a save)" : "refused (default)");
+    return;
+  }
   if (argc >= 2 && !strcasecmp(argv[1], "on")) { bool ok = a.diskMode(msg, sizeof msg); Serial.println(msg); if (ok) Serial.println(F("eject the drive on the PC when done, then 'reboot' (or click the knob)")); return; }
   if (argc >= 2 && !strcasecmp(argv[1], "off")) { Serial.println(F("rebooting ...")); Serial.flush(); delay(100); rp2040.reboot(); return; }
+  size_t u, t; bool fi = s.flashInfo(u, t);
+  Serial.printf("using %s   SD card %s   flash %s", s.diskName(), s.sdPresent() ? "present" : "none", fi ? "" : "not formatted (formats on the first save)");
+  if (fi) Serial.printf("%u of %u kB used", (unsigned)(u / 1024), (unsigned)(t / 1024));
+  Serial.println();
+  char why[40];
+  if (!s.canWrite(why, sizeof why)) Serial.printf("writes: refused now (%s)\n", why); else Serial.println(F("writes: ok"));
   Serial.printf("USB disk mode: %s   ('disk on' / 'disk off' = reboot)\n", a.inDiskMode() ? "ACTIVE (SD card belongs to the PC)" : "off");
 #else
   Serial.println(F("not available in this build"));
@@ -624,7 +680,7 @@ void Cli::cmdTake(int argc, char** argv) {
 
 // ------------------------------------------------------------------ ST3215 --
 void Cli::cmdSt(int argc, char** argv) {
-  NEED(2, "st ping <id> | scan [lo hi] | autobaud [lo hi] | raw [id] | tx [id] | read <id> | torque <id> on|off | pos <id> <0..4095> [spd [acc]] | baud [n] | reg <id> <addr>");
+  NEED(2, "st ping <id> | scan [lo hi] | autobaud [lo hi] | raw [id] | tx [id] | rx | scope [id] | speed | read <id> | torque <id> on|off | pos <id> <0..4095> [spd [acc]] | baud [n] | reg <id> <addr>");
   long id = 0, v;
   if (!strcasecmp(argv[1], "ping")) {
     NEED(3, "st ping <id>"); if (!parseNum(argv[2], id)) { usage("st ping <id>"); return; }
@@ -635,10 +691,19 @@ void Cli::cmdSt(int argc, char** argv) {
     long lo = 1, hi = 30; if (argc >= 4) { parseNum(argv[2], lo); parseNum(argv[3], hi); }
     if (lo < 0) lo = 0; if (hi > 253) hi = 253;
     int found = 0; Serial.printf("scanning %ld..%ld @ %lu baud\n", lo, hi, (unsigned long)st3215Bus.currentBaud());
-    for (long i = lo; i <= hi; ++i) { if (st3215Bus.ping((uint8_t)i)) { Serial.printf("  found id %ld\n", i); ++found; } if (Serial.available()) { Serial.println(F("(aborted)")); break; } }
+    for (long i = lo; i <= hi; ++i) { if (st3215Bus.ping((uint8_t)i)) { Serial.printf("  found id %ld\n", i); ++found; } if (keyPressed()) { Serial.println(F("(aborted)")); break; } }
+#if defined(BOARD_ANIM_PICO2W)
+    if (!found && !st3215Bus.getScsMode()) {              // servos still at their power-up speed?
+      st3215Bus.linkAt(HW::SERVO_BAUD, HW::SERVO_RUN_BAUD_IDX); Serial.printf("nothing; again @ %lu baud\n", (unsigned long)st3215Bus.currentBaud());
+      for (long i = lo; i <= hi && !keyPressed(); ++i) if (st3215Bus.ping((uint8_t)i)) { Serial.printf("  found id %ld\n", i); ++found; }
+    }
+#endif
     Serial.printf("%d servo(s)\n", found);
   }
   else if (!strcasecmp(argv[1], "raw")) { long r = 1; if (argc >= 3) parseNum(argv[2], r); diag_stRaw((uint8_t)r); }
+  else if (!strcasecmp(argv[1], "scope")) { long r = 1; if (argc >= 3) { parseNum(argv[2], r); diag_stScope((uint8_t)r); } else { for (int i = 1; i <= 6; ++i) { diag_stCapture((uint8_t)i, false); delay(5); } diag_stCapture(1, true); } }
+  else if (!strcasecmp(argv[1], "speed")) diag_stSpeed();
+  else if (!strcasecmp(argv[1], "rx"))  diag_stRx();
   else if (!strcasecmp(argv[1], "tx"))  { long r = 1; if (argc >= 3) parseNum(argv[2], r); diag_stTx((uint8_t)r); }
   else if (!strcasecmp(argv[1], "autobaud")) { long lo = 1, hi = 10; if (argc >= 4) { parseNum(argv[2], lo); parseNum(argv[3], hi); } diag_stAutobaud((int)lo, (int)hi); }
   else if (!strcasecmp(argv[1], "read")) {
@@ -671,8 +736,8 @@ void Cli::cmdSt(int argc, char** argv) {
 }
 
 // ------------------------------------------------------------------ SD --
-static void sdList(const char* path) {
-  File d = SD.open(path);
+static void sdList(fs::FS& fs, const char* path) {
+  File d = fs.open(path, "r");
   if (!d || !d.isDirectory()) { Serial.println(F("not a directory / no card")); return; }
   for (File f = d.openNextFile(); f; f = d.openNextFile()) {
     if (f.isDirectory()) Serial.printf("  %-32s <dir>\n", f.name()); else Serial.printf("  %-32s %lu\n", f.name(), (unsigned long)f.size());
@@ -694,17 +759,20 @@ void Cli::cmdEnc(int argc, char** argv) {
 void Cli::cmdSd(int argc, char** argv) {
   NEED(2, "sd info | ls [path] | cat <path>");
 #if defined(BOARD_ANIM_PICO2W)
-  if (!animStation.sdOk()) { Serial.println(F("SD card not mounted")); return; }
+  if (!animStation.sdOk()) { Serial.println(F("no disk (no SD card, flash not formatted)")); return; }
+  fs::FS& fs = *animStation._store.fs();
+#else
+  fs::FS& fs = SDFS;
 #endif
   if (!strcasecmp(argv[1], "info")) {
 #if defined(BOARD_ANIM_PICO2W)
-    Serial.printf("mounted, %d takes in /anim\n", animStation._store.count());
+    Serial.printf("%s, %d takes in /anim\n", animStation._store.diskName(), animStation._store.count());
 #endif
   }
-  else if (!strcasecmp(argv[1], "ls")) sdList(argc >= 3 ? argv[2] : "/");
+  else if (!strcasecmp(argv[1], "ls")) sdList(fs, argc >= 3 ? argv[2] : "/");
   else if (!strcasecmp(argv[1], "cat")) {
     NEED(3, "sd cat <path>");
-    File f = SD.open(argv[2]);
+    File f = fs.open(argv[2], "r");
     if (!f || f.isDirectory()) { Serial.println(F("cannot open")); return; }
     uint32_t n = 0; while (f.available() && n < 8192) { Serial.write((uint8_t)f.read()); ++n; }
     if (f.available()) Serial.println(F("\n... (truncated at 8 kB)")); else Serial.println();

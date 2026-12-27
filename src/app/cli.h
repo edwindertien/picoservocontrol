@@ -47,7 +47,8 @@ private:
   // raw hardware diagnostics (cli_diag.cpp)
   void diag_dxl2Ping();  void diag_dxl2Broadcast(); void diag_dxl1Ping();  void diag_dxl1Raw();
   void diag_dxl2AllBauds(); void diag_dxl2Wizard(); void diag_deLoopback(); void diag_i2cScan();
-  void diag_stRaw(uint8_t id); void diag_stTx(uint8_t id); void diag_stAutobaud(int lo, int hi);
+  static bool keyPressed() { while (Serial.peek() == '\n' || Serial.peek() == '\r') Serial.read(); return Serial.available() > 0; }   // stop a long test; the rest of the CR LF that started it does not count
+  void diag_stRaw(uint8_t id); void diag_stTx(uint8_t id); void diag_stRx(); void diag_stScope(uint8_t id); void diag_stCapture(uint8_t id, bool readPos); void diag_stSpeed(); void diag_stAutobaud(int lo, int hi);
   void diag_encoder(IEncoder* encoder); void diag_sc09MaxLimit();
 
   static int  findProfile(AnimStation& a, const char* key);

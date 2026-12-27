@@ -112,7 +112,18 @@ static Adafruit_USBH_Host USBHost;
 
 // HID devices: one parser state per device address (max 4)
 namespace {
-struct HidSlot { bool used = false; uint8_t addr = 0; DeviceType type = DEV_GENERIC; HIDDeviceState st; };
+struct HidSlot { bool used = false; uint8_t addr = 0; DeviceType type = DEV_GENERIC; HIDDeviceState st;
+                 int16_t sent[MAX_AXES] = {}; uint8_t sentMask = 0; };   // last axis values passed on to core 0
+// Most HID devices repeat every axis in every report (BetaFPV: ~100 reports/s), so only real changes become events.
+// A small dead-band hides sensor noise; the exact rest value (0) and the ends are always passed on, so a released
+// SpaceMouse cap or a stick at its stop never stays a few counts off.
+constexpr int AXIS_DEADBAND = 64;                         // of +-32767 (BetaFPV: 2 raw counts of 0..2047)
+bool axisWorthSending(HidSlot& s, uint8_t a, int16_t v) {
+  if (!(s.sentMask & (1u << a))) return true;
+  int d = (int)v - (int)s.sent[a];
+  if (d == 0) return false;
+  return d >= AXIS_DEADBAND || d <= -AXIS_DEADBAND || v == 0 || v >= 32000 || v <= -32000;
+}
 HidSlot hidSlots[4];
 HidSlot* hidFind(uint8_t addr) { for (auto& s : hidSlots) if (s.used && s.addr == addr) return &s; return nullptr; }
 HidSlot* hidAlloc(uint8_t addr) { HidSlot* f = hidFind(addr); if (f) return f; for (auto& s : hidSlots) if (!s.used) { s = HidSlot(); s.used = true; s.addr = addr; return &s; } return nullptr; }
@@ -132,13 +143,24 @@ void usbHostSetup1(uint8_t dpPin) {
 
 void usbHostLoop1() {
   USBHost.task();
-  // MIDI output queued by core 0
-  uint8_t m[3], n;
+  // MIDI output queued by core 0.  Whole 4-byte USB-MIDI packets only: tuh_midi_stream_write() stops half-way through a message
+  // when its 64-byte buffer (16 messages) is full, and then glues the next message onto the half one = random CCs / notes at the panel.
+  static uint8_t pk[4]; static bool pending = false;      // packet that did not fit yet: sent first on a later pass
+  uint8_t m[3] = {0, 0, 0}, n;
   bool any = false;
-  while (usbHost.midiMounted() && usbHost.popTx(m, n)) {
-    ++usbHost.txPopped;
-    if (tuh_midi_mounted(0)) { uint32_t w = tuh_midi_stream_write(0, 0, m, n); if (w == n) ++usbHost.txWritten; else ++usbHost.txShort; any = true; }
-    else ++usbHost.txNoDev;
+  if (!usbHost.midiMounted()) pending = false;
+  while (usbHost.midiMounted()) {
+    if (!pending) {
+      m[1] = m[2] = 0;
+      if (!usbHost.popTx(m, n)) break;
+      ++usbHost.txPopped;
+      if (m[0] < 0x80 || m[0] >= 0xF0) { ++usbHost.txShort; continue; }      // channel messages only
+      pk[0] = m[0] >> 4; pk[1] = m[0]; pk[2] = m[1]; pk[3] = m[2];           // cable 0, code index = message type
+      pending = true;
+    }
+    if (!tuh_midi_mounted(0)) { ++usbHost.txNoDev; pending = false; continue; }
+    if (!tuh_midi_packet_write(0, pk)) { ++usbHost.txWait; break; }          // buffer full: the rest stays queued
+    ++usbHost.txWritten; pending = false; any = true;
   }
   if (any) tuh_midi_write_flush(0);
 }
@@ -172,7 +194,8 @@ void tuh_hid_report_received_cb(uint8_t dev_addr, uint8_t instance, uint8_t cons
     if (parse_report(s->type, s->st, report, len)) {
       uint8_t slot = slotOf(dev_addr);
       for (uint8_t a = 0; a < s->st.axis_count && a < MAX_AXES; ++a) {
-        if (!s->st.axis_changed[a]) continue;
+        if (!s->st.axis_changed[a] || !axisWorthSending(*s, a, s->st.axis[a])) continue;
+        s->sent[a] = s->st.axis[a]; s->sentMask |= (uint8_t)(1u << a);
         HostInputEvent e; e.type = HostEvtType::HidAxis; e.devIndex = slot; e.index = a; e.value = s->st.axis[a];
         usbHost.pushEvent(e);
       }

@@ -43,6 +43,8 @@ private:
 
   void scanBus();
   void scanBusWithUi();
+  int _loadedBaudIndex = 0;            // speed read from the servo, to see whether the user changed it
+  uint32_t scanSpeed(uint32_t baud);   // sets the bus for a scan at 'baud'; returns the speed really used
   bool scanBusAtBaud(uint32_t baud);  // returns true if aborted by long press
   void scanAllBauds();
   void loadActiveServoRuntime();

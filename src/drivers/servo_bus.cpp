@@ -1,5 +1,6 @@
 #include "servo_bus.h"
 #include "../config.h"
+#include "../model/servo_model.h"
 
 // Global ST3215Bus instance — selected by default, injected into App
 ST3215Bus st3215Bus;
@@ -252,6 +253,16 @@ bool ST3215Bus::saveMode(uint8_t id, int mode) {
   int ok = _servo.writeByte(id, SMS_STS_MODE, (uint8_t)(mode & 0x03));
   RELOCK(id);
   return ok >= 0;
+}
+
+void ST3215Bus::switchAllBaudTemp(int baudIndex) {
+  if (_scsMode || baudIndex < 0 || baudIndex >= BAUD_TABLE_COUNT) return;
+  _servo.writeByte(0xFE, STS_LOCK_REG, 1);                 // locked: the next write is not kept in EEPROM
+  delay(5);
+  _servo.writeByte(0xFE, SMS_STS_BAUD_RATE, (uint8_t)baudIndex);   // broadcast: no servo answers, wFlushSCS() waits for the last bit
+  delay(20);
+  setBaud(BAUD_TABLE[baudIndex]);
+  delay(5);
 }
 
 bool ST3215Bus::saveBaud(uint8_t id, int baudIndex) {

@@ -69,6 +69,8 @@ public:
   void begin(HardwareSerial& serial, uint32_t baud = 1000000UL) override;
   void setBaud(uint32_t baud) override;
   uint32_t currentBaud() const override { return _baud; }
+  void linkAt(uint32_t from, int baudIndex) { setBaud(from); switchAllBaudTemp(baudIndex); }   // servos now at 'from' -> table speed
+  void switchAllBaudTemp(int baudIndex);   // all ST3215s and the UART; not stored: the servos are back at their own speed after a power cycle
 
   bool ping(uint8_t id) override;
   int  scan(uint8_t* ids, int maxIds, int& lastPingId) override;

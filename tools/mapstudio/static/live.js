@@ -21,6 +21,8 @@
     '#livebar.on .dot{background:var(--s5)}' +
     '#livebar .msg{font-family:var(--mono);color:var(--mute);min-width:0;overflow-wrap:anywhere}' +
     '#livebar .msg.err{color:var(--err)}' +
+    '#lv-pbox{flex:1 1 100%;display:grid;gap:8px;min-width:0}#lv-pbox .grp{flex-wrap:wrap}' +
+    '#lv-ptext{width:100%;box-sizing:border-box;resize:vertical;font:12px/1.45 var(--mono);color:inherit;background:transparent;border:1px solid var(--line);border-radius:6px;padding:8px;white-space:pre;overflow:auto}' +
     '#livebar button[disabled]{opacity:.45;cursor:default}';
   document.head.appendChild(css);
 
@@ -37,13 +39,23 @@
     '<button type="button" id="lv-en">Mapping on/off</button></div>' +
     '<div class="grp live-only"><label>Robot <select id="lv-robot" aria-label="robot / protocol"></select></label></div>' +
     '<div class="grp live-only"><input type="text" id="lv-name" placeholder="name" aria-label="map name" maxlength="20">' +
-    '<button type="button" id="lv-dsave" title="write /maps/&lt;name&gt;.json on the SD card">Save on SD</button>' +
-    '<select id="lv-dmaps" aria-label="maps on the SD card"></select>' +
-    '<button type="button" id="lv-dload">Load from SD</button></div>' +
+    '<button type="button" id="lv-dsave" title="write /maps/&lt;name&gt;.json on the station (SD card, or its flash without a card)">Save on station</button>' +
+    '<select id="lv-dmaps" aria-label="maps on the station"></select>' +
+    '<button type="button" id="lv-dload">Load from station</button></div>' +
     '<div class="grp" id="lv-glib"><select id="lv-lib" aria-label="graphs on this computer"></select>' +
     '<button type="button" id="lv-lload">Open</button>' +
     '<button type="button" id="lv-lsave" title="save to the graphs folder next to mapstudio.py">Save on PC</button></div>' +
-    '<span class="msg" id="lv-msg" role="status"></span>';
+    '<div class="grp" id="lv-gpanel" hidden><button type="button" id="lv-panels" aria-expanded="false" aria-controls="lv-pbox">Control panels</button></div>' +
+    '<span class="msg" id="lv-msg" role="status"></span>' +
+    '<div id="lv-pbox" hidden>' +
+    '<div class="grp"><select id="lv-psel" aria-label="control-panel profile"></select>' +
+    '<button type="button" id="lv-puse" title="make this the active panel">Use</button>' +
+    '<button type="button" id="lv-pdel" title="delete this file from the station">Delete file</button></div>' +
+    '<textarea id="lv-ptext" spellcheck="false" aria-label="profile text" rows="16"></textarea>' +
+    '<div class="grp"><label>File <input type="text" id="lv-pname" maxlength="19" placeholder="name">.map</label>' +
+    '<button type="button" id="lv-psave">Save on station</button>' +
+    '<label>Open a .map file <input type="file" id="lv-pfile" accept=".map,.txt,text/plain"></label></div>' +
+    '<div class="msg" id="lv-pinfo"></div></div>';
   var top = $('.top');
   (top ? top.parentNode : document.body).insertBefore(bar, top || document.body.firstChild);
 
@@ -116,7 +128,7 @@
     if (!st.connected) return;
     scanRobot();
     return http('GET', '/api/maps').then(function (r) {
-      fill($('#lv-dmaps'), r.maps.length ? r.maps.map(function (n) { return { v: n, t: n }; }) : [{ v: '', t: '(SD: none)' }], true);
+      fill($('#lv-dmaps'), r.maps.length ? r.maps.map(function (n) { return { v: n, t: n }; }) : [{ v: '', t: '(none saved)' }], true);
     }).catch(function () {});
   }
 
@@ -254,7 +266,7 @@
   $('#lv-dload').onclick = function () {
     var n = $('#lv-dmaps').value; if (!n) return;
     http('POST', '/api/maps/load', { name: n }).then(function () { return pull(true); })
-      .then(function () { $('#lv-name').value = n; say('Loaded ' + n + ' from the SD card.'); }).catch(function (e) { say(e.message, true); });
+      .then(function () { $('#lv-name').value = n; say('Loaded ' + n + ' from the station.'); }).catch(function (e) { say(e.message, true); });
   };
   $('#lv-lsave').onclick = function () {
     var n = $('#lv-name').value.trim() || prompt_name();
@@ -270,6 +282,62 @@
       if (m.indexOf('Loaded') !== 0) throw new Error(m);
       $('#lv-name').value = n; say('Opened ' + n + '.'); E.onChange();
     }).catch(function (e) { say(e.message, true); });
+  };
+
+  /* ---------- control-panel profiles (/panels/*.map): served by the station only, not by the PC tool ---------- */
+  var panels = [], pDirty = false, pShown = '';
+  function pcur() { var v = $('#lv-psel').value; return panels.filter(function (p) { return p.id === v; })[0]; }
+  function scanPanels(sel) {
+    return http('GET', '/api/panels').then(function (r) {
+      panels = r.panels;
+      fill($('#lv-psel'), panels.map(function (p) { return { v: p.id, t: p.name + (p.builtin ? ' (built-in)' : ' – ' + p.id) + (p.active ? ' · active' : '') }; }), true);
+      if (sel && panels.some(function (p) { return p.id === sel; })) $('#lv-psel').value = sel;
+      var c = pcur(); $('#lv-pdel').disabled = !c || c.builtin;
+      $('#lv-pinfo').textContent = 'Disk: ' + r.disk + '. Plugged in: ' + (r.usb.length ? r.usb.map(function (u) { return 'usb,' + u; }).join('  ') : 'nothing') + '.' +
+        (r.locked ? ' Unplug the USB panel before saving: the flash cannot be written while it is connected. Your text stays here.' : '');
+      $('#lv-gpanel').hidden = false;
+    });
+  }
+  function showPanel() {
+    var c = pcur(); if (!c) return Promise.resolve();
+    return fetch('/api/panel?id=' + encodeURIComponent(c.id), { cache: 'no-store' }).then(function (r) {
+      if (!r.ok) throw new Error('cannot read ' + c.name);
+      return r.text();
+    }).then(function (t) {
+      $('#lv-ptext').value = t; pDirty = false; pShown = c.id;
+      $('#lv-pname').value = c.builtin ? c.name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 19) : c.id.replace(/\.map$/i, '');
+      $('#lv-pdel').disabled = c.builtin;
+    });
+  }
+  function perr(e) { say(e.message, true); }
+  function dropOk() { return !pDirty || window.confirm('Discard the changes to this profile?'); }
+  $('#lv-panels').onclick = function () {
+    var b = $('#lv-pbox'), open = b.hidden; b.hidden = !open; this.setAttribute('aria-expanded', String(open));
+    if (open) scanPanels(pShown || (panels.filter(function (p) { return p.active; })[0] || {}).id).then(function () { if (!pDirty) return showPanel(); }).catch(perr);
+  };
+  $('#lv-psel').onchange = function () { if (dropOk()) showPanel().catch(perr); else this.value = pShown; };
+  $('#lv-ptext').oninput = function () { pDirty = true; };
+  $('#lv-pfile').onchange = function () {
+    var f = this.files[0], inp = this; if (!f || !dropOk()) { inp.value = ''; return; }
+    f.text().then(function (t) {
+      $('#lv-ptext').value = t; pDirty = true; inp.value = '';
+      $('#lv-pname').value = f.name.replace(/\.[^.]*$/, '').replace(/[^A-Za-z0-9_-]+/g, '_').slice(0, 19);
+      say('Opened ' + f.name + '. Not saved on the station yet.');
+    }).catch(perr);
+  };
+  $('#lv-psave').onclick = function () {
+    var n = $('#lv-pname').value.trim(); if (!n) { say('Type a file name first.', true); return; }
+    fetch('/api/panel?name=' + encodeURIComponent(n), { method: 'PUT', headers: { 'Content-Type': 'text/plain' }, body: $('#lv-ptext').value.replace(/\r\n?/g, '\n') })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok || j.ok === false) throw new Error(j.err || 'HTTP ' + r.status); return j; }); })
+      .then(function (j) { pDirty = false; pShown = n + '.map'; say(j.msg, / ignored,/.test(j.msg)); return scanPanels(pShown); }).catch(perr);
+  };
+  $('#lv-puse').onclick = function () {
+    var c = pcur(); if (!c) return;
+    http('POST', '/api/panels/use', { id: c.id }).then(function () { say('Active panel: ' + c.name + (pDirty ? ' (as saved; your edits are not saved yet)' : '')); return scanPanels(c.id); }).catch(perr);
+  };
+  $('#lv-pdel').onclick = function () {
+    var c = pcur(); if (!c || c.builtin || !window.confirm('Delete ' + c.id + ' from the station?')) return;
+    http('POST', '/api/panels/delete', { id: c.id }).then(function (r) { say(r.msg); pDirty = false; pShown = ''; return scanPanels(); }).then(showPanel).catch(perr);
   };
 
   /* ---------- access-point mode: the device is the web server ---------- */
@@ -289,7 +357,7 @@
         .then(function () { setTimeout(poll, fails ? 600 : 66); });
     }
     http('GET', '/api/status').then(function (s) { st.info = s.info; refreshUi(); return adopt(); })
-      .then(function () { E.setLive(true); st.live = true; poll(); scanDev(); })
+      .then(function () { E.setLive(true); st.live = true; poll(); scanDev(); scanPanels().catch(function () {}); })
       .catch(function (e) { say(e.message, true); });
   }
 

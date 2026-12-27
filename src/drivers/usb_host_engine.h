@@ -55,7 +55,7 @@ public:
   // core-1 diagnostics (shown by the CLI 'usb' command): start-up stage 3..5, and a loop counter that proves core 1 is alive
   volatile uint8_t  stage = 0;
   volatile uint32_t beat  = 0;                        // loop1() iterations: proves core 1 is alive
-  volatile uint32_t txPopped = 0, txWritten = 0, txShort = 0, txNoDev = 0;   // core 1: messages taken from the queue / accepted by TinyUSB / only partly accepted / dropped (no MIDI device)
+  volatile uint32_t txPopped = 0, txWritten = 0, txShort = 0, txNoDev = 0, txWait = 0;   // core 1: messages taken from the queue / accepted by TinyUSB / rejected (not a channel message) / dropped (no MIDI device) / passes that had to wait for buffer space
   bool ready() const { return _ready; }               // host stack is running on core 1
   bool sendMidi(const uint8_t* msg, uint8_t len);     // 1..3 bytes; false if the queue is full
 
@@ -83,6 +83,8 @@ private:
     { 0x0944, 0x0117, "nanoK2"     },
     { 0x1397, 0x00b3, "X-TouchMi"  },
     { 0x1397, 0x00b0, "X-TouchMi"  },
+    { 0x1397, 0x00b2, "X-TouchCo"  },
+    { 0x1397, 0x00bc, "BCF2000"    },
     { 0x09e8, 0x0031, "MIDImix"    },
     { 0x046d, 0xc21d, "F310"       },
     { 0x046d, 0xc216, "F310 XI"    },

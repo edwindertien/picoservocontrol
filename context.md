@@ -60,7 +60,7 @@ Teach arms the ST3215s, releases torque, reads positions back every frame and fe
 
 ### 4.4 Panel profiles as text, autodetected by USB id
 
-A profile has `in` rules (what a control does) and `out` rules (feedback). Nine are built in (`anim_profiles.cpp`), the SD card can add more; a manual choice is pinned per kind (MIDI / HID), so hot-plugging another device does not take over. Detection is by VID/PID; the default at boot is the nanoKONTROL2 until a device connects. A text file means a new controller costs minutes, not a firmware build; the MIDI/HID monitor screen (and `midi mon`) exists to write them.
+A profile has `in` rules (what a control does) and `out` rules (feedback). Eleven are built in (`anim_profiles.cpp`), `/panels/*.map` on the disk (SD or flash) can add more and comes first in the list, so a file wins over a built-in with the same name or USB id; a manual choice is pinned per kind (MIDI / HID), so hot-plugging another device does not take over. Detection is by VID/PID; the default at boot is the nanoKONTROL2 until a device connects. A text file means a new controller costs minutes, not a firmware build; the MIDI/HID monitor screen (and `midi mon`) exists to write them.
 
 **The lesson from the X-Touch** (verified 2026-11-28): the profile was written from Behringer's MIDI-implementation document (CC 127 mode switch, rings on CC 9–16, button LEDs on notes 0–15, channel 1). None of that matched the unit: it listens on **MIDI channel 11**, ring *n* is **CC n (0…127)**, a button LED is the **button's own note** (0 off, 1…127 on), and no mode switch is needed. The owner found it by sending bytes by hand (`midi out BA 1 7F`). Hence the `ochan` keyword (output channel separate from input channel), the `midi out` command, and the comment block at the top of the profile marking what is VERIFIED and what is ASSUMED. **Do not trust vendor documents for LED protocols; test with `midi out`.** Layer B numbers are still assumed.
 
@@ -93,9 +93,9 @@ Alternatives considered: more fields in panel profiles (too limited: no filters,
 
 The access point has no internet, so there is no CDN, no web font, no Three.js. The page is one HTML file, gzipped into `web_page.h` by `tools/mkweb.py`. The same file is served by MapStudio (PC, Flask + pyserial) with a different transport (serial instead of HTTP), so there is exactly one front end. The Pico uses the arduino-pico `WebServer`; the earlier Movella-arm project used a raw `WiFiServer` because a `WebServer` class had been "assumed, unverified" there. **Our `WebServer` works so far, but a long soak has not been done** (test W1). If blank pages appear, the raw-`WiFiServer` approach in the Movella project is the fallback.
 
-### 4.8 Persistence only on the SD card
+### 4.8 Persistence on the SD card, flash as fallback
 
-Erasing flash stops the other core; with PIO-USB running on core 1 it freezes the whole chip (the "stuck after scan" symptom). On this board `PersistentConfig` writes are disabled. Robot choice goes to `/anim/robot.cfg`, mappings to `/maps`, Wi-Fi to `/wifi.txt`. Consequence: settings that live in the **browser** (3D joint zeros) are per device, not per robot.
+Erasing flash stops the other core; with PIO-USB running on core 1 that was blamed for freezing the whole chip (the "stuck after scan" symptom, later traced to a core-0 stack overflow). On this board `PersistentConfig` writes are disabled. Without an SD card `Anim::Store` uses a 1 MB LittleFS area in flash with the same layout (System > Disk switches; `disk` on the CLI). Flash writes are refused while a USB-host device is attached (`Store::forceFlashWrites` / `disk force on` to test); reads are always safe. Robot choice goes to `/anim/robot.cfg`, mappings to `/maps`, Wi-Fi to `/wifi.txt`. Consequence: settings that live in the **browser** (3D joint zeros) are per device, not per robot.
 
 ### 4.9 CRSF is a robot *protocol* on the TTL port
 
@@ -130,6 +130,8 @@ Calibration: `q = zero + sign·(raw − 2048)·360/4096`, clamped to the URDF li
 | 5.9 | Built-in graphs opened with all nodes in one corner | Embedded graph text had no `x`/`y` | Embedded text now generated from `sample/maps/*.json` (compact JSON with positions); the device stores whatever the editor sends, so saved graphs keep layout. |
 | 5.10 | Menu change "did not work": base menu unchanged | The base menu was the Servo Tester home; only the take menu had been edited | Station menu became the home screen (4.4c). Look at what the user actually sees first. |
 | 5.11 | Compile error "jump to case label" | A `//` comment inside a one-line `case` block swallowed the rest of the line | Multi-line blocks in `anim_panel.cpp`. |
+| 5.12 | `st scan` 0 servos, faders not following a limp arm, while the arm obeyed every command | On this board the servos' answers reach the Pico with edges too slow for 1 Mbaud (`st scope`: one 31 us pulse instead of 6 bytes). Writes report success without an answer, so `ST errors 0` hid it. Electrical cause not found; U7 pin 2 joint suspected | Station moves the servos to 250k at run time (`SERVO_RUN_BAUD_IDX`, not stored). `st speed` measures it. Verified. |
+| 5.13 | X-Touch Compact button LEDs dark | Button LEDs listen on channel 1 at the button's own note, rings and motors on channel 2 | `ochan,2,1`. Verified. |
 | 5.7 | Stub compile checks failed on first attempts | Stubs lacked `Wire.end`, `SerialPIO` bool, `SD.end`, `SPISettings` | Stubs fixed; remember they only check syntax. |
 
 ## 6. Things that are assumed, not verified
@@ -165,7 +167,7 @@ Calibration: `q = zero + sign·(raw − 2048)·360/4096`, clamped to the URDF li
 
 1. **Run the test plan** (README part 3). Priority A items: standalone start (M2), saving/loading (M1), SO-ARM example graphs on the arm (M13), the Wi-Fi soak (W1), CRSF on a scope (C1, C2), robot range check (R1).
 2. **Encoder mode** of the X-Touch (absolute vs relative); then tune the starter graphs.
-3. **Background Wi-Fi join** (today it blocks the station up to 15 s) and an optional network scan/pick. A late-power retry for the servo position read at start-up was suggested and not done.
+3. **Background Wi-Fi join** (today it blocks the station up to 15 s). A network scan/pick exists (Wi-Fi menu); the password still comes from the CLI or `/wifi.txt`. A late-power retry for the servo position read at start-up was suggested and not done.
 4. **Standalone mode**: today `default.json` loads at boot, the panel auto-detects and the robot comes from `robot.cfg`, but nothing stores *which* panel profile was chosen by hand. Consider a `/anim/station.cfg` (panel, robot, map, Wi-Fi auto, gain).
 5. **Calibration on the device**: 3D zero angles live in the browser. A `/maps`-adjacent `robot3d.json`, or putting zero/reverse in `robot.cfg`, would make them follow the robot.
 6. **Dynamixel (RS485) outputs** and UART0 arbitration between RS485 (GP0/1) and TTL (GP16/17), or a PIO UART for one of them.

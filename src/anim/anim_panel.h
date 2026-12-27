@@ -19,15 +19,21 @@
 //              rate  arg=ch          axis = velocity (stick/SpaceMouse); opts: <units per second>, inv, uni
 //              knob  arg=ch          value = per-channel offset
 //              arm|mute|solo arg=ch  toggle on press
+//              opt 'tog' (any button action; use '-' as arg when it has none): the panel's button latches by itself
+//                    (127 on one press, 0 on the next), so every message counts as a press
 //              armall                arm / disarm every channel that has a target
 //              play playtoggle stop rec rectoggle loop home teach stepf stepb
+//              torque                servo torque on / off (toggle): off releases every bus-servo joint, armed or not, and stops playback
 //              jog   (relative)      jog wheel moves the playhead; opts: abs|bin|sign|twos, <ms per tick>
 //              scrub (absolute)      fader = playhead position over the take
 //              gain  (absolute)      master fader = servo gain / torque limit; works in every state (stop, play, rec, teach)
 //
-//   ochan,<1..16>   channel used for out/init messages (default: chan, else 1)
+//   motor,<cc>,<touch cc>,<ch|gain>  motor fader: follows the channel (or the gain) while nobody touches it.  Its CC only counts while
+//                    <touch cc> is on (>= 64), so the motor's own movement can never drive a servo
+//
+//   ochan,<1..16>[,<note ch>]   channel used for out/init/motor messages (default: chan, else 1); notes (button LEDs) can have their own
 //   out,<cc|note>,<num>,<what>[,<arg>[,<lo>[,<hi>]]]  feedback (LEDs, encoder rings, motor faders)
-//     what   : pos(ch) arm(ch) mute(ch) solo(ch) play stop rec loop teach   (use '-' as arg when not needed)
+//     what   : pos(ch) arm(ch) mute(ch) solo(ch) play stop rec loop teach torque   (use '-' as arg when not needed)
 //     value sent = <hi> when on / <lo> when off;  for 'pos' lo..hi spans the whole 0..4095 range
 //
 // '#' starts a comment.  Unknown lines are counted in errors() and ignored.
@@ -40,14 +46,17 @@ namespace Anim {
 
 enum class Src : uint8_t { Cc, Note, Pb, Axis, Btn };
 enum class Act : uint8_t { None, Val, Rel, Rate, Knob, Arm, Mute, Solo, ArmAll, Play, PlayToggle, Stop, Rec, RecToggle,
-                           Loop, Home, Teach, StepF, StepB, Jog, Scrub, Gain, Limp };
+                           Loop, Home, Teach, StepF, StepB, Jog, Scrub, Gain, Limp, Torque };
 enum class RelMode : uint8_t { Abs, Bin, Sign, Twos };
-enum class What : uint8_t { Pos, Arm, Mute, Solo, Play, Stop, Rec, Loop, Teach };
+enum class What : uint8_t { Pos, Arm, Mute, Solo, Play, Stop, Rec, Loop, Teach, Torque };
 
+constexpr int MAX_MOTOR = 10;
 struct PanelState {
   uint16_t val[CH] = {0};
   bool arm[CH] = {false}, mute[CH] = {false}, solo[CH] = {false};
-  bool playing = false, recording = false, loop = false, teach = false;
+  bool playing = false, recording = false, loop = false, teach = false, torque = true;
+  uint16_t gain = 1000;                             // permille
+  int16_t  motor[MAX_MOTOR] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1};   // 0..4095 = position for motor fader i instead of its channel (-1 = follow the channel)
 };
 
 struct PanelHost {
@@ -57,7 +66,7 @@ struct PanelHost {
   virtual void setKnob(int ch, int v7) = 0;
   virtual void toggle(Act what, int ch) = 0;        // Arm | Mute | Solo
   virtual void armAll() = 0;
-  virtual void transport(Act a) = 0;                // Play PlayToggle Stop Rec RecToggle Loop Home Teach
+  virtual void transport(Act a) = 0;                // Play PlayToggle Stop Rec RecToggle Loop Home Teach Torque
   virtual void step(int dir) = 0;
   virtual void jog(int ms) = 0;
   virtual void scrub(int v12) = 0;
@@ -82,6 +91,10 @@ public:
   uint16_t usbVid(int i) const { return _usb[i].vid; }
   uint16_t usbPid(int i) const { return _usb[i].pid; }
   int  inCount() const { return _nIn; }
+  bool inRule(int i, Src& src, uint16_t& num, Act& act, uint8_t& ch) const {   // input rule i (ch = 1-based channel argument): the OLED input monitor lays out its bars from these
+    if (i < 0 || i >= _nIn) return false;
+    src = _in[i].src; num = _in[i].num; act = (Act)_in[i].act; ch = _in[i].arg; return true;
+  }
   int  outCount() const { return _nOut; }
   int  errors() const { return _errors; }
   int  errLine() const { return _errLine; }            // 1-based line number of the first rejected line (0 = none)
@@ -89,28 +102,36 @@ public:
 
   // --- input ---
   void onMidi(uint8_t status, uint8_t d1, uint8_t d2, PanelHost& h);
+  bool passes(uint8_t status, uint8_t d1, uint8_t d2);   // tracks fader touch; false = value of an untouched motor fader: ignore it
   void onAxis(int idx, int16_t v);
   void onButton(int idx, bool pressed, PanelHost& h);
   void tick(uint32_t dtMs, PanelHost& h);             // integrates 'rate' axes
 
   // --- output ---
-  void sendInit(SendFn send, void* ctx) const;
+  int  initCount() const { return _nInit; }
+  bool sendInit(int i, SendFn send, void* ctx) const; // message i; the host spaces them out (a panel needs time for a layer or mode change)
   void feedback(const PanelState& s, SendFn send, void* ctx, bool force);
+  void resync() { for (int i = 0; i < _nMotor; ++i) { _motor[i].touched = false; _motor[i].sent = -1; } }   // panel (re)connected: send every fader position again
+  int  motorCount() const { return _nMotor; }
+  uint8_t motorCc(int i) const { return _motor[i].cc; }
+  uint8_t motorCh(int i) const { return _motor[i].ch; }  // 1-based channel, 0 = gain
 
 private:
-  struct InRule { Src src; uint8_t act; uint8_t arg; uint8_t rm; bool inv, uni; uint16_t num; int16_t p1; int16_t last; float acc; };
+  struct InRule { Src src; uint8_t act; uint8_t arg; uint8_t rm; bool inv, uni, tog; uint16_t num; int16_t p1; int16_t last; float acc; };
   struct OutRule { bool isNote; uint8_t what; uint8_t arg; uint8_t lo, hi; uint16_t num; int16_t sent; };
   struct Init { uint8_t type; uint8_t num, val; };
+  struct Motor { uint8_t cc, touchCc, ch; bool touched; int16_t sent; };   // ch 0 = gain
   struct Usb { uint16_t vid, pid; };
 
   char    _name[NAME_N] = "";
   bool    _hid = false;
   char    _map[24] = "";
-  uint8_t _chan = 0, _ochan = 0;
+  uint8_t _chan = 0, _ochan = 0, _nchan = 0;
   int16_t _deadzone = 2500;
   InRule  _in[MAX_IN];  int _nIn = 0;
   OutRule _out[MAX_OUT]; int _nOut = 0;
   Init    _init[MAX_INIT]; int _nInit = 0;
+  Motor   _motor[MAX_MOTOR]; int _nMotor = 0;
   Usb     _usb[MAX_USB]; int _nUsb = 0;
   int16_t _axis[8] = {0};
   uint8_t _seen = 0;                                  // axes that have reported at least once

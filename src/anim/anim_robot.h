@@ -17,6 +17,8 @@ struct ChanCfg {
 struct Robot {
   char    name[14] = "RC servos";
   ChanCfg ch[CH];
+  uint8_t start[CH];                               // default position, MIDI scale 0..127 (64 = middle): used until a measured position, a panel or a take says otherwise
+  Robot() { for (int c = 0; c < CH; ++c) start[c] = 64; }
   bool    autoArm = false;                         // REC with nothing armed arms every channel (hand-teaching robots)
 };
 
@@ -28,8 +30,10 @@ const char* robotPresetName(int idx);
 
 // /anim/robot.cfg:   preset,soarm
 //                    ch,3,st,3,1024,3072,0        channel,target,id[,lo,hi,invert]   (target: st | pca | crsf | off)
+//                    start,64,0,127,64,64,0       default position per channel, 0..127 (missing = unchanged)
 bool parseRobotCfg(const char* text, size_t len, Robot& r);
 
+uint16_t startVal(const Robot& r, int c);           // default position as an animation value
 int      valToRaw(const ChanCfg& c, uint16_t v);   // animation value -> raw target (ticks / servo counts)
 uint16_t rawToVal(const ChanCfg& c, int raw);      // inverse, for measured positions
 

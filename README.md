@@ -47,7 +47,7 @@ The firmware grew out of the *Servo Tester* (ST3215 · SC09 · Dynamixel · RC P
 * **The engine** holds 16 channels of 12-bit values (0…4095) and records and plays takes. A *panel profile* (a text file) says what every button and knob of a controller does.
 * **The robot layer** says which servo each channel drives. Four presets exist: `RC8`, `SO-ARM`, `RC16`, `CRSF`.
 * **The mapping layer** is optional. When a graph is loaded it can read panel controls and write channels, before or after the recording.
-* **The SD card** keeps takes, mappings, panel profiles and settings.
+* **The SD card** keeps takes, mappings, panel profiles and settings. Without a card the Pico's own flash (1 MB) is used instead, with the same folders: enough for mappings, settings and short takes (see 3.4).
 
 The board:
 
@@ -121,12 +121,12 @@ The main menu doubles as a status overview:
 | Row | Opens |
 |---|---|
 | **Takes (n)** | the take list (below) |
-| **Input <panel>** | *Panel* (pick-list of all profiles, built in and from the SD card) and the *MIDI/HID monitor* |
+| **Input <panel>** | *Panel* (pick-list of all profiles, built in and from the disk) and the *MIDI/HID monitor* (turn the knob: MIDI view, HID view, event log; click = back) |
 | **Map <source>** | the mapping layer: graph on/off, where it came from (none / disk / Wi-Fi / serial / panel), *Load from disk* (pick-list of `/maps/*.json` plus the built-in graphs) |
 | **Out <robot>** | *Robot* (pick-list of presets, only while stopped) and the CRSF *Link view* |
 | **Wi-Fi <ip>** | Wi-Fi status and control (3.3) |
 | **Servo tools** | the old Servo Tester (scan the bus, configure servos, protocol tools). Its last row *<< Station* or a long press brings you back |
-| **System** | USB disk mode (see 8) |
+| **System (<disk>)** | *Disk* (SD / flash, see 3.4), flash usage, *Format flash*, USB disk mode (see 8) |
 
 *Map* shows the source: `1:1` (no graph, the panel's values go straight to the channels), a graph from disk, from Wi-Fi (the editor), from serial (MapStudio), or the graph that comes with the selected panel.
 
@@ -147,11 +147,27 @@ A recording is saved automatically when it stops. Generic settings (panel, robot
 
 ### 3.3 Wi-Fi menu
 
-Rows: start/stop, mode (*Access point*, *Joined*, *Joined: LOST*, *AP (join failed)*), network name, IP address, signal strength (when joined) or the access-point password, **Reconnect**, Back. *Reconnect* switches Wi-Fi off, re-reads `/wifi.txt` and tries again, so you can edit the file and retry without a reboot. A join attempt shows a progress bar on the OLED and gives up after 15 s (`AnimWeb::JOIN_MS`), after which the station starts its own access point. **The station is frozen while it joins** (servo output stops); do not reconnect in the middle of a take.
+Rows: start/stop, state (*Off*, *Access point*, *Joined*, *Joined: LOST*, *AP (join failed)*), network name, IP address, signal strength (when joined) or password, then the settings:
+
+* **Mode** *access point* / *join network* and **Autostart** *on* / *off*: a click toggles and saves `/wifi.txt` at once. A running Wi-Fi keeps its connection until *Reconnect*.
+* **Scan networks**: lists the networks in range, strongest first (`*` = the configured one). A click picks that network and sets the mode to *join*. The password cannot be typed with the knob: set it with `wifi pass <password>` on the serial console, or in `/wifi.txt`. Scanning is not possible while the station is its own access point (stop Wi-Fi first).
+* **Reconnect**: switches Wi-Fi off and tries again with the current settings.
+
+With Wi-Fi off the rows show the *configured* network and password, so you can check the settings without starting it. A join attempt shows a progress bar on the OLED and gives up after 15 s (`AnimWeb::JOIN_MS`), after which the station starts its own access point. **The station is frozen while it joins** (servo output stops); do not reconnect in the middle of a take. `/wifi.txt` is read at power-up and whenever the disk changes; after editing it on the PC, `wifi reload` (or a disk switch) picks it up.
+
+### 3.4 Disk: SD card or flash
+
+Everything the station stores (takes, `/maps`, `/panels`, `robot.cfg`, `wifi.txt`) lives on the *disk*. That is the SD card when one is found at power-up, otherwise a 1 MB LittleFS area in the Pico's flash (formatted automatically the first time). *System > Disk* switches between them when both are there; without a card the same click looks for one again (inserted after power-up). Built-in panel profiles and panel graphs work without any disk.
+
+Limits of the flash disk:
+
+* **Flash writes are refused while a device is plugged into the USB-A port** (OLED: `flash: unplug USB dev`). Writing flash pauses core 1, which runs the USB host, and that can upset the device. Reading is always fine, so a graph saved earlier loads with the panel plugged in. To save a take or a mapping to flash: unplug the panel, save, plug it back in. An unsaved take stays in memory meanwhile. `disk force on` lifts the guard for a test.
+* 1 MB: mappings and settings take a few kB; takes are capped by the free space (no `.mid` copy is written next to a `.csv` in flash).
+* *USB disk mode* is only for the SD card. Files reach the flash through the Wi-Fi editor (mappings, panel profiles), the console (`map save`, `robot save`, `wifi …`) or the station itself (takes).
 
 ## 4. Control panels
 
-The station reads a *profile* for each controller. Nine are built in; more can be dropped into `/panels/*.map` (the SD card wins over a built-in profile of the same name). A MIDI panel and one HID panel (gamepad, radio, SpaceMouse) can be active at the same time. A panel you pick by hand stays selected; hot-plugging another device does not take it over.
+The station reads a *profile* for each controller. Eleven are built in; more can be dropped into `/panels/*.map` (a file on the disk wins over a built-in profile with the same name or USB id; delete the file to get the built-in back). A MIDI panel and one HID panel (gamepad, radio, SpaceMouse) can be active at the same time. A panel you pick by hand stays selected; hot-plugging another device does not take it over.
 
 | Panel | Profile | State |
 |---|---|---|
@@ -162,10 +178,12 @@ The station reads a *profile* for each controller. Nine are built in; more can b
 | SpaceMouse, speed mode | SpaceMouse speed | untested |
 | Korg nanoKONTROL2 | Korg nanoKONTROL2 (default at start) | untested here |
 | Akai MIDImix | Akai MIDImix | untested |
+| Behringer X-Touch Compact | X-Touch Compact (4.4) | controls read correctly; automatic layer switch at start not tested yet |
+| Behringer BCF2000 | BCF2000 (preset 1, USB mode U-1) (4.4) | untested |
 | Korg nanoKONTROL Studio | template | untested |
 | Logitech F310 gamepad | Logitech F310 | untested |
 
-A profile can name a **panel graph** (`map,<name>` line): selecting the panel then loads `/maps/<name>.json` from the SD card, or the built-in copy if the card has none, and runs it. A panel of the same kind (MIDI or HID) without a graph switches the panel graph off again (1:1).
+A profile can name a **panel graph** (`map,<name>` line): selecting the panel then loads `/maps/<name>.json` from the disk, or the built-in copy if the disk has none, and runs it. A panel of the same kind (MIDI or HID) without a graph switches the panel graph off again (1:1).
 
 ### 4.1 X-Touch Mini (layer A)
 
@@ -179,7 +197,15 @@ A profile can name a **panel graph** (`map,<name>` line): selecting the panel th
 
 ### 4.2 Writing or changing a profile
 
-Open **MIDI/HID monitor** (or type `midi mon on` on the serial console), move the control, and read its type and number. Then copy a profile from `sample/panels/` to `/panels/yours.map` and edit. The syntax is in [section 11.4](#114-control-panel-profile-map). Check it with `panel check <name>` and activate it with `panel use <name>`.
+Open **MIDI/HID monitor** (or type `midi mon on` on the serial console), move the control, and read its type and number. The monitor has three views (turn the knob):
+
+* **MIDI**: a bar per fader / knob and a box per button, in the order of the active profile (relative encoders show the channel they move); without a profile every CC and note that came in. The top line shows the last message (`CC7 64`, `N36 on`).
+* **HID**: the BetaFPV radio as two sticks plus bars for SA/SB/SC; other devices (SpaceMouse, gamepad) as bars around the centre; the buttons as a grid.
+* **Log**: the last three raw events.
+
+HID axes are only passed on when they change by more than a small dead-band (`AXIS_DEADBAND` in `usb_host_engine.cpp`); the radio itself repeats all axes about 100 times a second. Then copy a profile from `sample/panels/` to `/panels/yours.map` and edit. The syntax is in [section 11.4](#114-control-panel-profile-map). Check it with `panel check <name>` and activate it with `panel use <name>`.
+
+**From the browser:** the Wi-Fi page has a **Control panels** button: pick a profile, edit the text (or open a `.map` file from the computer), give it a file name and *Save on station*. It goes to `/panels` on the selected disk (SD card or flash) and takes effect at once if that panel is in use or plugged in. The line below the text shows the USB id of what is plugged in, ready to paste. With the flash as disk, unplug the panel before saving (3.4); the text stays in the browser meanwhile. This button is not in the PC tool (MapStudio over USB serial).
 
 ### 4.3 BetaFPV radio (position mode)
 
@@ -190,6 +216,26 @@ Modelled on the desk-light robot: the sticks give *positions*, not speeds.
 * **SC** (3-way, USB axis 4): gripper, closed / half / open. **SA** (2-way, axis 6): up = servos off (limp). **SB** (3-way, axis 5): torque limit 30 / 65 / 100 %. SD is free.
 * The USB axis numbers are those observed on one radio; if switches are mixed up on yours, swap the numbers in the profile (`in,axis,…`) or in the graph's panel-control blocks.
 * To change the gripper range or the lowest arm pose, open the graph in the editor (7.3): *gripper* output block `min`/`max`, and the *lift* / *elbow* Scale blocks (`gain`, `offset`).
+
+### 4.4 X-Touch Compact and BCF2000
+
+| | X-Touch Compact (standard mode, layer A) | BCF2000 (preset 1) |
+|---|---|---|
+| Channels 1–8 | faders | faders |
+| Channels 9–16 | the 8 encoders on the right | encoders, group 1 |
+| Master gain | master fader | – |
+| Servo torque on / off | button under the master fader (LED on = torque on) | – |
+| Arm | buttons under the faders (1–8), encoder push right (9–16) | upper row (1–8), lower row (9–16) |
+| Solo | second button row and encoder push left (1–8) | encoder push (9–16) |
+| Mute | first button row (1–8) | – |
+| Other | third button row free; transport buttons as printed (Stop twice = Home) | the four buttons lower right: Home, Loop, Play, Rec |
+
+* X-Touch Compact: the **motor faders follow the arm** (hand-teach, torque off, playback) and the gain. Touch a fader and its motor lets go; only a touched fader moves a servo. A fader that a mapping graph uses as a knob stays where you left it, except while its joint is limp.
+* BCF2000: the motor faders are input only.
+* X-Touch Compact: after power-up the faders of layer A send only 0 and 127 until the layer has been switched once. The profile therefore switches to layer B and back when the panel connects (`init,pc` lines). If the faders still jump, press B, then A.
+* X-Touch Compact: the torque button releases every joint, armed or not: **hold the arm, it drops**. Torque on holds the pose the arm is in, unless a mapping graph drives the joint: then the arm goes to the graph's position.
+* X-Touch Compact: rings, motors and the layer switch are sent on the panel's *Global Channel* (`ochan`), 2 in the profile; the button LEDs listen on channel 1, at the button's own note (`ochan,2,1`). If the rings do not react, find yours: `fb off`, then `midi out B0 1A 1B`, `midi out B1 1B 1B` … `midi out BF 29 1B`; the encoder ring that lights completely is the channel number.
+* BCF2000: the buttons are assumed to latch (factory setting). If one press switches twice, remove `,tog` from the button lines.
 
 ## 5. Making a take
 
@@ -224,7 +270,7 @@ Select it under *Out > Robot* in the menu, on the editor page (the **Robot** dro
 2. Join the Wi-Fi network (default **AnimStation**, password **animation**) with a phone or laptop. The network has no internet; the editor is self-contained.
 3. Open **http://192.168.42.1/** in the browser.
 
-The grey bar on top is the live link: **Send to device**, **Read from device**, **Mapping on/off**, the **Robot** drop-down, and **Save on SD** / **Load from SD**. With "send changes live" ticked, every edit goes to the robot at once: dragging a slider or changing a parameter does not restart the filters, and a graph the device refuses (for example a wiring loop) is rejected while the running one keeps running.
+The grey bar on top is the live link: **Send to device**, **Read from device**, **Mapping on/off**, the **Robot** drop-down, and **Save on station** / **Load from station**. With "send changes live" ticked, every edit goes to the robot at once: dragging a slider or changing a parameter does not restart the filters, and a graph the device refuses (for example a wiring loop) is rejected while the running one keeps running.
 
 ### 7.2 Or use MapStudio on a PC
 
@@ -240,7 +286,7 @@ Open http://127.0.0.1:8765. It is the same editor with extras: graphs can also b
 * **Blocks** (left list): drag from a socket to a socket to wire them. Click a block to edit its settings. Delete removes a block or wire. Scroll zooms, dragging the background pans.
 * **Panel control** blocks have a *binding* that says which control feeds them, for example `cc 3` (controller 3 on any MIDI channel), `cc 3 ch 11`, `note 8`, `axis 0` or `btn 2`.
 * **Servo channel** blocks write a channel (1…16). Their output replaces the panel's value for that channel and can be recorded. Blocks that sit after a **Channel (playback)** block act as an *overlay* on the recording without changing it (for example breathing on top of a take).
-* **Layout is saved.** Node positions travel with the graph: *Send to device* and *Save on SD* store them, *Read from device* / *Load from SD* bring them back. The built-in graphs come with a layout.
+* **Layout is saved.** Node positions travel with the graph: *Send to device* and *Save on station* store them, *Read from device* / *Load from station* bring them back. The built-in graphs come with a layout.
 * The panel profile and the mapping run side by side: buttons for arm, solo, transport and the gain fader keep working; on channels the graph writes, the graph wins.
 
 ### 7.4 Examples that come with the editor
@@ -262,11 +308,11 @@ The bottom panel draws the arm from the commanded positions (live from the devic
 
 ### 7.5b Graphs that come with a panel
 
-Two graphs are built into the firmware and are loaded when their panel is selected: **`spacemouse-ik`** (SpaceMouse X/Z = hand position, the inverse kinematics gives lift and elbow; Y = pan; the rotation axes = wrist, roll; buttons = play and record) and **`betafpv-arm`** (4.3). To change one: *Read from device*, edit, *Send to device*, then *Save on SD* under the **same name**. The copy on the card wins over the built-in one from then on; delete it from the card to get the built-in back. The output blocks' `min`/`max` (in servo ticks) keep a graph from driving a joint into its end stop.
+Two graphs are built into the firmware and are loaded when their panel is selected: **`spacemouse-ik`** (SpaceMouse X/Z = hand position, the inverse kinematics gives lift and elbow; Y = pan; the rotation axes = wrist, roll; buttons = play and record) and **`betafpv-arm`** (4.3). To change one: *Read from device*, edit, *Send to device*, then *Save on station* under the **same name**. The copy on the card wins over the built-in one from then on; delete it from the card to get the built-in back. The output blocks' `min`/`max` (in servo ticks) keep a graph from driving a joint into its end stop.
 
 ### 7.6 Saving and starting standalone
 
-* **Save on SD** writes `/maps/<name>.json`. **Load from SD** loads one; `map ls`, `map load <name>` do the same on the console.
+* **Save on station** writes `/maps/<name>.json`. **Load from station** loads one; `map ls`, `map load <name>` do the same on the console.
 * A graph called **`default`** is loaded and switched on at power-up (`/maps/default.json`). With `auto` in `wifi.txt`, a panel profile and a robot preset chosen, the station then works without any computer.
 * `map off` / `map on` switch the mapping layer; `map` with no argument shows its state.
 
@@ -316,14 +362,16 @@ Connect at 115200 baud to the Pico's USB serial port and type `help`; `help <com
 |---|---|
 | `status`, `info` | overview of USB, SD, robot, panel, transport; build and pins |
 | `play`, `rec`, `stop`, `home`, `loop`, `teach` | transport |
+| `torque [on\|off]` | servo torque of all ST3215 joints; off releases them (the arm drops) and stops playback |
 | `arm\|mute\|solo <ch\|all>`, `set <ch> <0..4095>`, `gain <0..100>` | channels and torque limit |
-| `take list\|load\|save\|new\|rm\|info` | takes on the SD card |
+| `take list\|load\|save\|new\|rm\|info` | takes on the disk (SD card or flash) |
 | `panel list\|use\|show\|check\|init\|reload` | control-panel profiles |
 | `midi mon on\|off`, `midi in\|out …`, `usb` | monitor, inject or send MIDI; USB devices |
 | `fb on\|off` | LED/ring feedback to the panel (on at start; no argument shows the state) |
 | `robot`, `robot preset <n>`, `robot set …`, `robot save`, `robot cfg` | robot configuration |
-| `map …`, `wifi on\|off\|status` | mapping and the access point |
-| `crsf …`, `disk on\|off` | radio output, USB disk |
+| `map …`, `wifi on\|off\|status\|config\|scan\|reload`, `wifi ssid\|pass\|mode\|auto …` | mapping and Wi-Fi; the setters save `/wifi.txt` at once |
+| `crsf …` | radio output |
+| `disk`, `disk use sd\|flash`, `disk format`, `disk force on\|off`, `disk on\|off` | storage: which disk, erase the flash, allow flash writes with a USB device, USB disk mode |
 | `st …`, `diag …`, `sd …`, `enc` | bus, hardware and card tools |
 | `lat on\|off\|reset\|show` | timing probe: panel event → servo write |
 | `reboot`, `bootsel` | restart / bootloader |
@@ -342,7 +390,8 @@ Connect at 115200 baud to the Pico's USB serial port and type `help`; `help <com
 | Page does not load / blank | Join the network, use `http://192.168.42.1/` (not https). Reload once. Report it; the page is served by the Pico's `WebServer` and long runs have not been soaked. |
 | "Device refused the graph" | The message names the cause (loop in graph, bad option, unknown type). The previous graph keeps running. |
 | Mapping on but a channel does not move | The robot must have a target for that channel (not `off`), and the channel must not be locked by hand-teach. |
-| SD card not found | FAT32, `/anim` exists; the take list shows `<new> NO SD!` when no card is mounted. |
+| SD card not found | FAT32; the station then uses the flash (*System (flash)*). Insert the card and click *System > Disk* to switch to it. `<new> NO DISK!` means neither works (`disk` on the console). |
+| `flash: unplug USB dev` | Saving to flash while a panel is on the USB-A port is refused (3.4). Unplug, save, plug in again, or insert an SD card. |
 
 ---
 
@@ -373,7 +422,7 @@ MIDI export: type 0, 500 ticks per quarter note at 500 000 µs/qn (1 tick = 1 ms
 | `/anim/*.csv`, `*.mid` | takes | station |
 | `/anim/robot.cfg` | selected robot / channel overrides | station, `robot save` |
 | `/maps/*.json` | mapping graphs; `default.json` loads at boot | editor, `map save` |
-| `/panels/*.map` | control-panel profiles (up to 8 listed) | you |
+| `/panels/*.map` | control-panel profiles (up to 12 listed, 6 kB each) | you / Wi-Fi page |
 | `/wifi.txt` | access point settings | you |
 
 ### 11.3 Robot configuration (`/anim/robot.cfg`)
@@ -381,7 +430,10 @@ MIDI export: type 0, 500 ticks per quarter note at 500 000 µs/qn (1 tick = 1 ms
 ```
 preset,soarm
 ch,3,st,3,1024,3072,0        channel, target, id [, lo, hi [, invert]]    target: st | pca | crsf | off
+start,64,0,127,64,64,0         default position of channels 1, 2, ... in MIDI steps (0-127, 64 = middle)
 ```
+
+The default position is what the station and the motor faders show until something better is known: a measured arm position, a panel movement or a take. SO-ARM uses `64,0,127,64,64,0`. It does not move an arm that answers at start-up: the station then takes over the pose the arm is in.
 
 `lo`/`hi` are the raw target range that the logical 0…4095 is mapped onto (ST3215 counts, PCA9685 ticks, or CRSF 172…1811). For `crsf` the id is the CRSF channel 0…15.
 
@@ -393,15 +445,17 @@ kind,midi                 midi | hid
 map,betafpv-arm           optional: graph to run with this panel (SD /maps/<name>.json, else built-in)
 usb,1397,00b0             VID,PID in hex for auto-detect (may repeat)
 chan,0                    MIDI channel to listen on (0 = any)
-ochan,11                  MIDI channel for output (feedback, init); default: chan, else 1
+ochan,11[,1]              MIDI channel for output (feedback, init); default: chan, else 1. Second number: channel for notes (button LEDs)
 deadzone,2500             HID axis dead-zone for 'rate' rules
-init,cc,127,0             message sent when the panel connects
+motor,1,101,1             motor fader: value CC, touch CC, channel (or `gain`); its value only counts while touched
+init,cc,127,0             message sent when the panel connects (cc, pc or note; 250 ms apart)
 
 in,<src>,<num>,<action>[,<arg>[,<opts>]]       src: cc | note | pb | axis | btn
    val ch · rel ch (opts abs|bin|sign|twos, units/tick) · rate ch (units/s, inv, uni) · knob ch
-   arm|mute|solo ch · armall · play playtoggle stop rec rectoggle loop home teach stepf stepb
+   any button action: opt `tog` = latching button (127, then 0 on the next press); `-` as ch when it has none
+   arm|mute|solo ch · armall · play playtoggle stop rec rectoggle loop home teach torque stepf stepb
    jog · scrub · gain (axis ok; optional floor in permille) · limp (level: on at >= 64, axis: > 16000)
-out,<cc|note>,<num>,<what>[,<arg>[,<lo>[,<hi>]]]    feedback: pos(ch) arm(ch) mute(ch) solo(ch) play stop rec loop teach
+out,<cc|note>,<num>,<what>[,<arg>[,<lo>[,<hi>]]]    feedback: pos(ch) arm(ch) mute(ch) solo(ch) play stop rec loop teach torque
 ```
 
 `#` starts a comment; unknown lines are counted and ignored (`panel check <name>` reports them).
@@ -460,7 +514,7 @@ All animation code is in `src/anim/`; the logic modules have **no Arduino depend
 |---|---|
 | `anim_take.*` | take data model, CSV and MIDI codecs (host-tested) |
 | `anim_engine.*` | record / play / loop / overdub, arm/mute/solo, per-channel live values (host-tested) |
-| `anim_panel.*`, `anim_profiles.cpp` | control-panel profile parser and runtime; nine built-in profiles and two built-in graphs (`BUILTIN_MAPS`) |
+| `anim_panel.*`, `anim_profiles.cpp` | control-panel profile parser and runtime; eleven built-in profiles and two built-in graphs (`BUILTIN_MAPS`) |
 | `anim_robot.*` | robot presets, `robot.cfg`, value ↔ raw conversion |
 | `anim_map.*` | mapping graph runtime (no heap, fixed memory) |
 | `anim_map_link.*` | the `map …` serial protocol shared by the CLI and the PC emulator |
@@ -478,8 +532,9 @@ All animation code is in `src/anim/`; the logic modules have **no Arduino depend
 Notes that matter when changing code:
 
 * The cores have **4 kB stacks**; buffers of any size (profiles, JSON, mapping text) are `static`.
-* Flash is never written at run time: erasing flash stops the other core, and with the PIO-USB host running on core 1 that freezes the chip (the old "stuck after scan" symptom). Persistent settings live on the SD card.
+* Flash is written only as the fallback disk, and only while no USB device is on the USB-A port: erasing flash parks the other core, which runs the PIO-USB host (the old "stuck after scan" freeze was later traced to a stack overflow, but the guard stays until tested; `disk force on`). `PersistentConfig` (servo tester) is still not used on this board.
 * Engine values are 12 bit (`VMAX` 4095). `Stop` state output = live value + knob offset.
+* **ST3215 bus speed:** the servos power up at 1 Mbaud, but on this board their answers are only readable at 250 kbaud and below (measured 2026-12-27: 0/20 at 1M and 500k, 20/20 at 250k). The station therefore switches them to 250k at start, when the arm is powered up later, and before a scan. The change is made with the servo's EEPROM lock on, so it should be gone after a power cycle. `st speed` repeats the measurement, `st scope` shows the raw answers.
 * ST3215 targets are written one servo at a time (`setPosition` with a fixed speed and acceleration); the torque limit (master gain) is only re-sent when its cached value changes. In teach mode the joints are torque-released and their positions are read back to drive both engine and panel.
 
 ## 14. The mapping runtime
@@ -550,7 +605,7 @@ None of these run on the hardware. Display, SD, PCA9685, USB host, Wi-Fi and TRS
 * The page is ≈ 58 kB gzip; over the access point it loads in a moment, but it is the largest asset on the flash.
 * Mapping files are limited to 8 kB and 40 blocks.
 * USB disk mode leaves only by reboot.
-* Joining a Wi-Fi network blocks the station for up to 15 s (no background join yet). There is no network scan / picker: the network comes from `/wifi.txt`.
+* Joining a Wi-Fi network blocks the station for up to 15 s (no background join yet). The network scan picks a network name, but the password has to come from the console or `/wifi.txt`.
 * Built-in panel graphs live in flash; editing means saving a copy on the SD card.
 * BetaFPV switch/axis numbers are those of one radio; other radios may differ.
 * The OLED picture in section 3 is from the older layout.
@@ -611,7 +666,9 @@ Legend: ✅ verified on hardware · 🧪 PC-tested only · ☐ open. "Priority":
 | T3 | B | Mute / solo combinations | audible logic as shown on the OLED row |
 | T4 | B | Long take near the 10 min / 6 000-event limit | stops cleanly; message shown |
 | T5 | B | Power loss during recording | file is either complete or the previous version; no corrupt list |
-| T6 | B | SD card removed while idle / playing | `NO SD` shown; no hang; card re-detected |
+| T6 | B | SD card removed while idle / playing | no hang; *System > Disk* re-detects the card |
+| T6b | A | Boot **without** SD card: save a graph as `default` (panel unplugged), set `wifi auto on`, power-cycle | flash formatted on first boot; graph and Wi-Fi come back from flash |
+| T6c | B | Save a take / map to flash **with** a panel plugged in | refused with `flash: unplug USB dev`, take kept; with `disk force on`: does the panel survive the save? |
 | T7 | C | Open a `.mid` take from a DAW; take saved from the station opens in the DAW | notes/CC round trip |
 | T8 | C | 30+ takes in the list, long names | scrolling OK; names truncated safely |
 | T9 | C | Encoder `edges per click` (`enc edges`) | one detent = one menu step |
@@ -620,7 +677,7 @@ Legend: ✅ verified on hardware · 🧪 PC-tested only · ☐ open. "Priority":
 
 | ID | Pri | Test | Expect |
 |---|---|---|---|
-| M1 | A | **Save on SD** from the page, reload with **Load from SD**; also `map ls` | same graph, same behaviour |
+| M1 | A | **Save on station** from the page, reload with **Load from station**; also `map ls` | same graph, same behaviour |
 | M2 | A | **Standalone**: save a graph as `default`, set `auto` in wifi.txt, power-cycle with no computer | graph runs at boot (serial log: `[map] default.json loaded`), panel works, page reachable |
 | M3 | A | Robot drop-down in the page (SO-ARM ↔ CRSF ↔ RC8) | page and `robot` agree; 3D view follows |
 | M4 | B | Overlay graph ("SO-ARM: alive") on a recorded take | recording unchanged on disk; motion visible |
@@ -645,7 +702,8 @@ Legend: ✅ verified on hardware · 🧪 PC-tested only · ☐ open. "Priority":
 | W5 | C | `auto` start time after power-up | AP up in seconds; no effect on servo timing (`lat show`) |
 | W6 | C | Page load time on a phone (≈ 58 kB gzip) | under a couple of seconds |
 | W7 | A | `wifi.txt` with `join`: right password / wrong password / network off | joins (IP in menu) / after 15 s access point `AnimStation` / same; progress bar visible |
-| W8 | B | Wi-Fi menu > Reconnect after editing `wifi.txt`; and with the router switched off and on | rejoins, or AP fallback; no reboot needed |
+| W8 | B | Wi-Fi menu > Reconnect after `wifi reload` (edited `wifi.txt`); and with the router switched off and on | rejoins, or AP fallback; no reboot needed |
+| W8b | B | Wi-Fi menu > Scan networks (Wi-Fi off, and while joined); pick one, `wifi pass …`, Reconnect | list strongest first; joins |
 | W9 | B | Editor "Read from device" for each built-in panel graph, edit, save on SD, reboot | graph and layout come back from the card |
 
 ### 3.7 CRSF / ELRS (needs the hardware)

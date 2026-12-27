@@ -21,6 +21,8 @@ void robotPreset(int idx, Robot& r) {
   if (idx == 1) {                                  // SO-ARM100/101: six ST3215, ids 1..6, raw 0..4095 maps 1:1
     for (int c = 0; c < 6; ++c) { r.ch[c].tgt = Tgt::St; r.ch[c].id = (uint8_t)(c + 1); }
     r.autoArm = true;
+    static const uint8_t rest[6] = {64, 0, 127, 64, 64, 0};      // folded: base and wrist in the middle, gripper closed
+    for (int c = 0; c < 6; ++c) r.start[c] = rest[c];
   } else if (idx == 3) {                           // ELRS handset: station channel n -> CRSF channel n, 0..VMAX -> 172..1811 (receiver side: 0..255)
     for (int c = 0; c < CH; ++c) { r.ch[c].tgt = Tgt::Crsf; r.ch[c].id = (uint8_t)c; r.ch[c].lo = 172; r.ch[c].hi = 1811; }
   } else {                                         // RC8: Arduino-Mega-style station, 8 RC servos on PCA9685 outputs 0..7; RC16: all 16 outputs
@@ -36,9 +38,13 @@ bool parseRobotCfg(const char* text, size_t len, Robot& r) {
     while (i < len && text[i] != '\n') { if (k < sizeof(line) - 1) line[k++] = text[i]; ++i; }
     ++i; line[k] = 0;
     char* h = strchr(line, '#'); if (h) *h = 0;
-    char* t[8]; int n = 0; char* p = line;
-    while (n < 8) { while (*p == ' ' || *p == '\t' || *p == '\r') ++p; if (!*p) break; t[n++] = p; while (*p && *p != ',') ++p; if (*p) *p++ = 0; else break; }
+    char* t[CH + 1]; int n = 0; char* p = line;
+    while (n < CH + 1) { while (*p == ' ' || *p == '\t' || *p == '\r') ++p; if (!*p) break; t[n++] = p; while (*p && *p != ',') ++p; if (*p) *p++ = 0; else break; }
     if (n >= 2 && !strcasecmp(t[0], "preset")) { int pi = robotPresetByName(t[1]); if (pi >= 0) { robotPreset(pi, r); any = true; } }
+    else if (n >= 2 && !strcasecmp(t[0], "start")) {
+      for (int c = 0; c < n - 1; ++c) { int v = atoi(t[c + 1]); r.start[c] = (uint8_t)(v < 0 ? 0 : v > 127 ? 127 : v); }
+      any = true;
+    }
     else if (n >= 3 && !strcasecmp(t[0], "ch")) {
       int c = atoi(t[1]) - 1; if (c < 0 || c >= CH) continue;
       ChanCfg& cc = r.ch[c];
@@ -52,6 +58,8 @@ bool parseRobotCfg(const char* text, size_t len, Robot& r) {
   }
   return any;
 }
+
+uint16_t startVal(const Robot& r, int c) { return r.start[c] == 64 ? 2048 : (uint16_t)((int32_t)r.start[c] * VMAX / 127); }
 
 int valToRaw(const ChanCfg& c, uint16_t v) {
   if (v > VMAX) v = VMAX;

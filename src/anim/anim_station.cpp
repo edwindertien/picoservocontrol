@@ -26,6 +26,7 @@ constexpr int      PICKUP_WINDOW   = 160;      // soft take-over: panel control 
 Pca9685   pca(Wire1, HW::PCA_ADDR);
 SerialPIO trsMidi(NOPIN, HW::MIDI_IN_PIN);     // RX only; the opto-coupler output idles high
 char      panelBuf[6144];
+Panel     panelTmp;                            // parse scratch, 4.4 kB: must NOT live on the stack (core stacks are 4 kB and adjacent on this chip)
 
 uint16_t toTicks(int raw) { if (raw < 0) raw = 0; if (raw > VMAX) raw = VMAX; return SERVO_MIN_TICKS + (uint32_t)raw * (SERVO_MAX_TICKS - SERVO_MIN_TICKS) / VMAX; }
 
@@ -44,7 +45,7 @@ void AnimStation::begin(bool) {
   loadRobotCfg();
   buildProfileList();
   mapAutoload();
-  for (int i = 0; i < _nProf; ++i) if (!_prof[i].hid && _prof[i].builtin == 0) { loadProfile(i, false); break; }   // default: nanoKONTROL2
+  defaultMidiPanel();
   writeOutputs();
   digitalWrite(HW::PCA_OE_PIN, LOW);                    // RC servos live (all at centre)
   _lastFrame = millis();
@@ -63,6 +64,7 @@ void AnimStation::applyRobot(int idx, bool save) {
   _robotIdx = idx; robotPreset(idx, _robot);
   for (int c = 0; c < CH; ++c) { _torque[c] = -1; _rdLo[c] = _rdHi[c] = -1; }
   if (save) { char t[32]; snprintf(t, sizeof t, "preset,%s\n", robotPresetFile(idx)); _store.writeText("/anim/robot.cfg", t); }
+  for (int c = 0; c < CH; ++c) if (hasSt(c)) _eng.live[c] = _eng.out[c] = startVal(_robot, c);   // the measured position replaces it when the arm answers
   if (_servoIo) stSetup();                              // re-read positions and joint ranges of the new preset
   invalidatePickup();
   crsfFollowPreset();
@@ -74,6 +76,7 @@ void AnimStation::loadRobotCfg() {
   if (_store.readText("/anim/robot.cfg", buf, sizeof buf, n) && parseRobotCfg(buf, n, _robot)) {
     _robotIdx = robotPresetByName(_robot.name) >= 0 ? robotPresetByName(_robot.name) : 0;
   }
+  for (int c = 0; c < CH; ++c) _eng.live[c] = _eng.out[c] = startVal(_robot, c);
 }
 
 Anim::ChanCfg AnimStation::eff(int c) const {
@@ -85,13 +88,32 @@ Anim::ChanCfg AnimStation::eff(int c) const {
 void AnimStation::invalidatePickup() { for (int c = 0; c < CH; ++c) _pk[c] = hasSt(c); }
 
 bool AnimStation::teachLocked(int ch) const {           // joint released for hand-guiding: panel controls must not fight the user
+  if (_torqueOff && hasSt(ch)) return true;
   return _teach && hasSt(ch) && _eng.arm[ch] && _eng.state() != Engine::State::Play;
+}
+
+// The servos start at 1 Mbaud, where this board cannot read their answers: move them to the running speed (not stored in the servos).
+bool AnimStation::stLink() {
+  auto answers = [&]() { for (int c = 0; c < CH; ++c) if (hasSt(c) && st3215Bus.readPosition(_robot.ch[c].id) >= 0) return true; return false; };
+  bool any = false; for (int c = 0; c < CH; ++c) any |= hasSt(c);
+  if (!any) return false;
+  st3215Bus.setBaud(BAUD_TABLE[HW::SERVO_RUN_BAUD_IDX]);
+  if (answers()) return true;                           // still at the running speed
+  st3215Bus.linkAt(HW::SERVO_BAUD, HW::SERVO_RUN_BAUD_IDX);
+  return answers();
+}
+
+int AnimStation::stRead(int c) {
+  int p = st3215Bus.readPosition(_robot.ch[c].id);
+  if (p >= 0) { _noReply = 0; _stErr = 0; _stOnline = true; }
+  else { if (_noReply < 250) ++_noReply; if (_stErr < 250) ++_stErr; }
+  return p;
 }
 
 void AnimStation::stSetup() {
   st3215Bus.setScsMode(false);
-  st3215Bus.setBaud(HW::SERVO_BAUD);
-  _stErr = 0;
+  _stErr = 0; _noReply = 0; _linkAt = millis();
+  if (!stLink()) { for (int c = 0; c < CH; ++c) { _torque[c] = -1; _gainSent[c] = -1; } invalidatePickup(); return; }   // no arm (yet): servoFrame() tries again
   for (int c = 0; c < CH; ++c) {                        // start from where the arm really is: no jump
     _torque[c] = -1; _gainSent[c] = -1; _rdLo[c] = _rdHi[c] = -1;
     if (!hasSt(c)) continue;
@@ -108,19 +130,23 @@ void AnimStation::stSetup() {
 
 void AnimStation::servoFrame(uint32_t now) {
   if (!_servoIo) return;
+  if (now - _pollAt >= 300) {                           // is the arm still there?  One servo per turn
+    _pollAt = now;
+    for (int k = 0; k < CH; ++k) { _pollCh = (uint8_t)((_pollCh + 1) % CH); if (hasSt(_pollCh)) { if (!teachLocked(_pollCh)) stRead(_pollCh); break; } }
+  }
+  if (_noReply >= 6 && now - _linkAt >= 2000) { stSetup(); if (_stOnline && !_noReply) Serial.println(F("[servo] arm (re)connected")); }   // powered up later, or power-cycled: back at 1 Mbaud
   for (int c = 0; c < CH; ++c) {                        // 1) hand-guided joints: read where the user moved them
     if (!hasSt(c)) continue;
     uint8_t id = _robot.ch[c].id;
     bool limp = teachLocked(c);
     if (limp) {
       if (_torque[c] != 0) { st3215Bus.torqueEnable(id, false); _torque[c] = 0; }
-      int p = st3215Bus.readPosition(id);
-      if (p >= 0) { _eng.setLive(c, rawToVal(eff(c), p), now); _stErr = 0; _stOnline = true; }
-      else if (_stErr < 250) ++_stErr;
+      int p = stRead(c);
+      if (p >= 0) _eng.setLive(c, rawToVal(eff(c), p), now);
     } else if (_torque[c] != 1) {                       // joint becomes stiff again: hold the CURRENT pose first, then engage
-      int p = st3215Bus.readPosition(id);
+      int p = stRead(c);
       if (p >= 0) { st3215Bus.setPosition(id, p, ST_SPEED, ST_ACC); _eng.live[c] = rawToVal(eff(c), p); _eng.out[c] = _eng.live[c]; _pk[c] = true; }
-      st3215Bus.torqueEnable(id, true); _torque[c] = 1;
+      st3215Bus.torqueEnable(id, true); _torque[c] = 1;    // also without an answer: the arm must stay usable when only the replies are missing (it then goes to the commanded value)
     }
   }
   // 2) master gain: independent of transport state, teach mode and soft take-over.  Re-sent after (re)connect;
@@ -138,7 +164,7 @@ void AnimStation::writeOutputs() {
     const ChanCfg cc = eff(c);
     if (cc.tgt == Tgt::Pca) { if (_pcaOk) pca.setTicks(cc.id, toTicks(valToRaw(cc, _eng.out[c]))); }
     else if (cc.tgt == Tgt::St && _servoIo && _torque[c] == 1) {
-      if (!st3215Bus.setPosition(cc.id, valToRaw(cc, _eng.out[c]), ST_SPEED, ST_ACC)) { if (_stErr < 250) ++_stErr; } else _stErr = 0;
+      st3215Bus.setPosition(cc.id, valToRaw(cc, _eng.out[c]), ST_SPEED, ST_ACC);      // errors are counted by stRead(): a write reports success without an answer
     }
   }
 }
@@ -217,8 +243,8 @@ bool AnimStation::mapLoad(const char* name, char* msg, size_t n) {
 
 bool AnimStation::mapWriteFile(const char* name, const char* text, char* msg, size_t n) {
   char path[40]; snprintf(path, sizeof path, "/maps/%s.json", name);
-  if (!_store.writeText(path, text)) { snprintf(msg, n, "cannot write %s (SD card?)", path); return false; }
-  snprintf(msg, n, "saved %s", path); return true;
+  if (!_store.writeText(path, text)) { snprintf(msg, n, "cannot write %s: %s", path, _store.lastError()); return false; }
+  snprintf(msg, n, "saved %s (%s)", path, _store.diskName()); return true;
 }
 
 int AnimStation::mapList(char names[][24], int max) {
@@ -234,10 +260,17 @@ void AnimStation::mapAutoload() {                           // /maps/default.jso
 
 // ------------------------------------------------------------------ panels -
 void AnimStation::buildProfileList() {
+  struct Key { int8_t b; char f[24]; };                  // a profile is "built-in #b" or "disk file f": indices change when the list is rebuilt
+  int* const idx[5] = {&_selProf, &_midiProf, &_hidProf, &_pinMidi, &_pinHid};
+  static Key keys[5];
+  for (int j = 0; j < 5; ++j) {
+    int i = *idx[j];
+    if (i >= 0 && i < _nProf) { keys[j].b = _prof[i].builtin; strcpy(keys[j].f, _prof[i].file); } else keys[j].b = -2;
+  }
   _nProf = 0;
-  static Panel tmp;                // 4.4 kB: must NOT live on the stack (core stacks are 4 kB and adjacent on this chip)
+  Panel& tmp = panelTmp;
   auto add = [&](const char* file, int builtin, const char* text, size_t len) {
-    if (_nProf >= 16) return;
+    if (_nProf >= MAX_PROF) return;
     tmp.parse(text, len);
     ProfileRef& r = _prof[_nProf++];
     strncpy(r.name, tmp.name(), sizeof r.name - 1); r.name[sizeof r.name - 1] = 0;
@@ -246,19 +279,89 @@ void AnimStation::buildProfileList() {
     r.nUsb = (uint8_t)(tmp.usbCount() > 4 ? 4 : tmp.usbCount());
     for (int k = 0; k < r.nUsb; ++k) { r.vid[k] = tmp.usbVid(k); r.pid[k] = tmp.usbPid(k); }
   };
-  for (int i = 0; i < BUILTIN_PROFILE_COUNT; ++i) add("", i, BUILTIN_PROFILES[i].text, strlen(BUILTIN_PROFILES[i].text));
-  static char names[8][24];
-  int n = _store.listPanels(names, 8);
+  static char names[MAX_PANEL_FILES][24];                // files first: auto-detection and 'panel use <name>' take the first match
+  int n = _store.listPanels(names, MAX_PANEL_FILES);
   for (int i = 0; i < n; ++i) {
     char path[40]; snprintf(path, sizeof path, "/panels/%s", names[i]);
     size_t len;
     if (_store.readText(path, panelBuf, sizeof panelBuf, len)) add(names[i], -1, panelBuf, len);
   }
+  for (int i = 0; i < BUILTIN_PROFILE_COUNT; ++i) add("", i, BUILTIN_PROFILES[i].text, strlen(BUILTIN_PROFILES[i].text));
+  for (int j = 0; j < 5; ++j) {
+    int f = -1;
+    if (keys[j].b != -2) for (int i = 0; i < _nProf && f < 0; ++i)
+      if (_prof[i].builtin == keys[j].b && (keys[j].b >= 0 || !strcmp(_prof[i].file, keys[j].f))) f = i;
+    *idx[j] = f;                                          // gone (file was on the other disk) = -1
+  }
+  if (_selProf < 0) _selProf = 0;
+}
+
+void AnimStation::diskChanged() {
+  _currentFile = -1;                                     // the take in memory stays; "save" writes it to the new disk
+  buildProfileList();
+  defaultMidiPanel();                                    // its panel file was on the other disk
+  if (_hidProf < 0) for (int s = 0; s < 4; ++s) if (usbHost.vid(s)) autoSelect(s);
+  animWeb().reloadConfig();                              // a running Wi-Fi keeps its connection until "Reconnect"
+}
+
+void AnimStation::defaultMidiPanel() {
+  if (_midiProf < 0) for (int i = 0; i < _nProf; ++i) if (_prof[i].builtin == 0) { loadProfile(i, false); return; }
+}
+
+void AnimStation::panelId(int i, char* out, size_t n) const {
+  if (_prof[i].builtin >= 0) snprintf(out, n, "b%d", _prof[i].builtin); else snprintf(out, n, "%s", _prof[i].file);
+}
+
+int AnimStation::panelIndex(const char* id) const {
+  char s[24];
+  for (int i = 0; i < _nProf; ++i) { panelId(i, s, sizeof s); if (!strcmp(s, id)) return i; }
+  return -1;
+}
+
+const char* AnimStation::panelText(int i, size_t& len) {
+  if (i < 0 || i >= _nProf) return nullptr;
+  if (_prof[i].builtin >= 0) { const char* t = BUILTIN_PROFILES[_prof[i].builtin].text; len = strlen(t); return t; }
+  char path[40]; snprintf(path, sizeof path, "/panels/%s", _prof[i].file);
+  return _store.readText(path, panelBuf, sizeof panelBuf, len) ? panelBuf : nullptr;
+}
+
+bool AnimStation::panelSave(const char* name, const char* text, size_t len, char* msg, size_t n) {
+  if (!len || len >= sizeof panelBuf) { snprintf(msg, n, "profile is empty or larger than 6 kB"); return false; }
+  bool ok = panelTmp.parse(text, len);
+  int nIn = panelTmp.inCount(), nOut = panelTmp.outCount(), bad = panelTmp.errors(), badLine = panelTmp.errLine();
+  if (!ok) { snprintf(msg, n, "not saved: no valid 'in' rule%s", bad ? " (check the syntax)" : ""); return false; }
+  char file[24], path[40]; snprintf(file, sizeof file, "%s.map", name); snprintf(path, sizeof path, "/panels/%s", file);
+  static char names[MAX_PANEL_FILES][24];
+  int k = _store.listPanels(names, MAX_PANEL_FILES); bool exists = false;
+  for (int i = 0; i < k; ++i) exists |= !strcasecmp(names[i], file);
+  if (!exists && k >= MAX_PANEL_FILES) { snprintf(msg, n, "not saved: %d panel files is the maximum", MAX_PANEL_FILES); return false; }
+  if (!_store.writeText(path, text)) { snprintf(msg, n, "not saved: %s", _store.lastError()); return false; }
+  buildProfileList();
+  int i = -1; for (int j = 0; j < _nProf; ++j) if (_prof[j].builtin < 0 && !strcasecmp(_prof[j].file, file)) i = j;
+  if (i >= 0 && (i == _midiProf || i == _hidProf)) loadProfile(i, false);                // in use: apply the edit now
+  else if (i >= 0) for (int s = 0; s < 4; ++s) {                                         // made for a device that is plugged in: switch to it
+    bool hit = false; for (int u = 0; u < _prof[i].nUsb; ++u) hit |= usbHost.vid(s) && _prof[i].vid[u] == usbHost.vid(s) && _prof[i].pid[u] == usbHost.pid(s);
+    if (hit) autoSelect(s);
+  }
+  if (bad) snprintf(msg, n, "saved %s (%s), but %d line(s) ignored, first: line %d", file, _store.diskName(), bad, badLine);
+  else snprintf(msg, n, "saved %s (%s): %d in, %d out", file, _store.diskName(), nIn, nOut);
+  return true;
+}
+
+bool AnimStation::panelDelete(int i, char* msg, size_t n) {
+  if (i < 0 || i >= _nProf || _prof[i].builtin >= 0) { snprintf(msg, n, "only files can be deleted"); return false; }
+  char file[24], path[40]; strcpy(file, _prof[i].file); snprintf(path, sizeof path, "/panels/%s", file);
+  bool active = i == _midiProf || i == _hidProf;
+  if (!_store.removeText(path)) { snprintf(msg, n, "not deleted: %s", _store.lastError()); return false; }
+  buildProfileList();
+  if (active) { for (int s = 0; s < 4; ++s) if (usbHost.vid(s)) autoSelect(s); defaultMidiPanel(); }   // back to the built-in one, if there is one
+  snprintf(msg, n, "deleted %s (%s)", file, _store.diskName());
+  return true;
 }
 
 bool AnimStation::loadProfile(int i, bool manual) {
   if (i < 0 || i >= _nProf) return false;
-  static Panel tmp;
+  Panel& tmp = panelTmp;
   bool ok;
   if (_prof[i].builtin >= 0) ok = tmp.parse(BUILTIN_PROFILES[_prof[i].builtin].text, strlen(BUILTIN_PROFILES[_prof[i].builtin].text));
   else {
@@ -267,7 +370,7 @@ bool AnimStation::loadProfile(int i, bool manual) {
     ok = tmp.parse(panelBuf, len);
   }
   if (!ok) return false;
-  if (tmp.isHid()) { _ph = tmp; _hidProf = i; } else { _pm = tmp; _midiProf = i; _forceFb = true; if (usbHost.midiMounted()) _pm.sendInit(sendTrampoline, this); }
+  if (tmp.isHid()) { _ph = tmp; _hidProf = i; } else { _pm = tmp; _midiProf = i; startInit(); }
   _selProf = i;
   if (manual) { if (_prof[i].hid) _pinHid = i; else _pinMidi = i; }
   applyPanelMap(i);
@@ -293,7 +396,7 @@ void AnimStation::autoSelect(int slot) {
       if (_prof[i].vid[k] == v && _prof[i].pid[k] == p) {
         int pin = _prof[i].hid ? _pinHid : _pinMidi;
         if (pin >= 0 && pin != i) { snprintf(m, sizeof m, "kept %.15s", _prof[pin].name); monPush(m); if (_monSerial) Serial.printf("[panel] %s plugged in, keeping the panel you chose: %s\n", _prof[i].name, _prof[pin].name); return; }
-        if (loadProfile(i, false)) { snprintf(m, sizeof m, "-> %.17s", _prof[i].name); monPush(m); say(_prof[i].name, 2000); } return; }
+        if (loadProfile(i, false)) { snprintf(m, sizeof m, "-> %.17s", _prof[i].name); monPush(m); say(_prof[i].name, 2000); return; } }   // unusable file: try the next match (the built-in)
 }
 
 uint32_t AnimStation::frameMs() { return FRAME_MS; }
@@ -307,17 +410,28 @@ bool AnimStation::sendTrampoline(void* ctx, const uint8_t* m, uint8_t n) {
 
 void AnimStation::panelFeedback(uint32_t now) {
   bool mounted = usbHost.midiMounted();
-  if (mounted && !_midiWasMounted) { _forceFb = true; if (_midiProf >= 0) _pm.sendInit(sendTrampoline, this); }
+  if (mounted && !_midiWasMounted) startInit();
   _midiWasMounted = mounted;
-  if (!_fbOn || !mounted || _midiProf < 0 || now - _lastFb < FEEDBACK_MS) return;
+  if (!mounted || _midiProf < 0) return;
+  if (_initIdx < _pm.initCount()) {                      // init messages first, 250 ms apart; LEDs and rings follow when they are done
+    if ((int32_t)(now - _initNext) >= 0 && _pm.sendInit(_initIdx, sendTrampoline, this)) { ++_initIdx; _initNext = now + 250; }
+    return;
+  }
+  if (_pm.initCount() && (int32_t)(now - _initNext) < 0) return;
+  if (!_fbOn || now - _lastFb < FEEDBACK_MS) return;
   _lastFb = now; ++_fbRuns;
   if (now - _fbRefresh >= 1000) { _fbRefresh = now; _forceFb = true; }   // resend everything once a second: a message the panel missed can't leave a ring stale
   PanelState s;
-  for (int c = 0; c < CH; ++c) { s.val[c] = _eng.out[c]; s.arm[c] = _eng.arm[c]; s.mute[c] = _eng.mute[c]; s.solo[c] = _eng.solo[c]; }
+  for (int c = 0; c < CH; ++c) { s.val[c] = teachLocked(c) ? _eng.live[c] : _eng.out[c]; s.arm[c] = _eng.arm[c]; s.mute[c] = _eng.mute[c]; s.solo[c] = _eng.solo[c]; }
   if (_mapOn) for (int c = 0; c < CH; ++c) {            // channel without a servo: its ring shows the graph knob "cc c+1" (e.g. X-Touch 7 / 8 = IK reach / height)
     float k; if (_robot.ch[c].tgt == Tgt::Off && _map.knobValue(Anim::MapGraph::CC, (uint8_t)(c + 1), k)) s.val[c] = (uint16_t)(k * (float)VMAX + 0.5f);
   }
-  s.playing = _eng.state() == Engine::State::Play; s.recording = _eng.state() == Engine::State::Rec; s.loop = _eng.loop; s.teach = _teach;
+  s.playing = _eng.state() == Engine::State::Play; s.recording = _eng.state() == Engine::State::Rec; s.loop = _eng.loop; s.teach = _teach; s.torque = !_torqueOff; s.gain = (uint16_t)_gain;
+  if (_mapOn) for (int i = 0; i < _pm.motorCount(); ++i) {   // fader used as a knob by the graph: it stays where the hand left it
+    int mc = _pm.motorCh(i) - 1;
+    if (mc >= 0 && teachLocked(mc)) continue;             // limp joint: the fader shows where the hand puts the arm
+    float k; if (_map.knobValue(Anim::MapGraph::CC, _pm.motorCc(i), k)) s.motor[i] = (int16_t)(k * (float)VMAX + 0.5f);
+  }
   _pm.feedback(s, sendTrampoline, this, _forceFb);
   _forceFb = false;
 }
@@ -345,33 +459,50 @@ void AnimStation::latReset() {
   _latPending = false; _latLastTick = _latLastFrame = 0;
 }
 
+void AnimStation::monMidi(uint8_t status, uint8_t d1, uint8_t d2) {
+  uint8_t t = status & 0xF0; uint32_t bit = 1u << (d1 & 31); int w = (d1 >> 5) & 3;
+  if (t == 0xB0)      { _ccVal[d1 & 127] = d2; _ccSeen[w] |= bit; snprintf(_monLast, sizeof _monLast, "CC%u %u", d1, d2); }
+  else if (t == 0x90 || t == 0x80) {
+    _noteSeen[w] |= bit; if (t == 0x90 && d2) _noteOn[w] |= bit; else _noteOn[w] &= ~bit;
+    snprintf(_monLast, sizeof _monLast, "N%u %s", d1, (t == 0x90 && d2) ? "on" : "off");
+  }
+  else if (t == 0xE0) { _pbVal = d2; _pbSeen = true; snprintf(_monLast, sizeof _monLast, "PB %u", d2); }
+}
+
 void AnimStation::onMidi(uint8_t status, uint8_t d1, uint8_t d2) {
   latMark(_latCurEvt);
-  if (_mapOn) {
-    uint8_t t = status & 0xF0, ch = (uint8_t)((status & 0x0F) + 1);
-    if (t == 0xB0)      _map.feedControl(Anim::MapGraph::CC, ch, d1, d2 / 127.0f);
-    else if (t == 0x90) _map.feedControl(Anim::MapGraph::NOTE, ch, d1, d2 / 127.0f);
-    else if (t == 0x80) _map.feedControl(Anim::MapGraph::NOTE, ch, d1, 0.0f);
-  }
+  monMidi(status, d1, d2);
   if (_screen == Screen::Monitor) { char m[22]; snprintf(m, sizeof m, "M %02X %02X %02X", status, d1, d2); monPush(m); }
   if (_monSerial) {
     const char* nm = "?"; switch (status & 0xF0) { case 0x80: nm = "NoteOff"; break; case 0x90: nm = "NoteOn"; break; case 0xA0: nm = "PolyAT"; break;
       case 0xB0: nm = "CC"; break; case 0xC0: nm = "PC"; break; case 0xD0: nm = "ChanAT"; break; case 0xE0: nm = "PitchBend"; break; }
     Serial.printf("[%lu] MIDI %02X %02X %02X  ch%u %s %u %u\n", (unsigned long)millis(), status, d1, d2, (status & 0x0F) + 1, nm, d1, d2);
   }
+  if (_midiProf >= 0 && !_pm.passes(status, d1, d2)) return;      // a motor fader moving by itself: neither the graph nor the servos may follow it
+  if (_mapOn) {
+    uint8_t t = status & 0xF0, ch = (uint8_t)((status & 0x0F) + 1);
+    if (t == 0xB0)      _map.feedControl(Anim::MapGraph::CC, ch, d1, d2 / 127.0f);
+    else if (t == 0x90) _map.feedControl(Anim::MapGraph::NOTE, ch, d1, d2 / 127.0f);
+    else if (t == 0x80) _map.feedControl(Anim::MapGraph::NOTE, ch, d1, 0.0f);
+  }
   if (_midiProf >= 0) _pm.onMidi(status, d1, d2, *this);
+  if ((status & 0xE0) == 0x80) _forceFb = true;            // button pressed / released: panels redraw their own LEDs then, so send ours again
 }
 
 void AnimStation::onHostEvent(const HostInputEvent& e) {
   char m[22];
   switch (e.type) {
     case HostEvtType::Connected:    autoSelect(e.devIndex); break;
-    case HostEvtType::Disconnected: snprintf(m, sizeof m, "USB unplugged"); monPush(m); break;
+    case HostEvtType::Disconnected:
+      snprintf(m, sizeof m, "USB unplugged"); monPush(m);
+      if (e.devIndex == _hidSlot) { _hidSlot = -1; _hidAxSeen = 0; _hidBtn = 0; }
+      break;
     case HostEvtType::MidiCC: case HostEvtType::MidiNoteOn: case HostEvtType::MidiNoteOff: case HostEvtType::MidiOther:
       _latCurEvt = e.tUs; onMidi(e.status, e.index, (uint8_t)e.value); _latCurEvt = 0; break;
     case HostEvtType::HidAxis:
       if (_monSerial) Serial.printf("[%lu] HID axis %u = %d\n", (unsigned long)millis(), e.index, e.value);
       if (_screen == Screen::Monitor) { snprintf(m, sizeof m, "AX%u %d", e.index, e.value); monPush(m); }
+      if (e.index < 8) { _hidAx[e.index] = e.value; _hidAxSeen |= (uint8_t)(1u << e.index); _hidSlot = (int8_t)e.devIndex; snprintf(_monLast, sizeof _monLast, "A%u %d", e.index, e.value); }
       latMark(0);
       if (_mapOn) _map.feedControl(Anim::MapGraph::AXIS, 0, e.index, (e.value + 32767) / 65534.0f);
       if (_hidProf >= 0) _ph.onAxis(e.index, e.value);
@@ -379,6 +510,7 @@ void AnimStation::onHostEvent(const HostInputEvent& e) {
     case HostEvtType::HidButton:
       if (_monSerial) Serial.printf("[%lu] HID button %u = %d\n", (unsigned long)millis(), e.index, e.value);
       if (_screen == Screen::Monitor) { snprintf(m, sizeof m, "BTN%u %d", e.index, e.value); monPush(m); }
+      if (e.index < 32) { if (e.value) _hidBtn |= 1u << e.index; else _hidBtn &= ~(1u << e.index); _hidSlot = (int8_t)e.devIndex; snprintf(_monLast, sizeof _monLast, "B%u %s", e.index, e.value ? "on" : "off"); }
       latMark(0);
       if (_mapOn) _map.feedControl(Anim::MapGraph::BTN, 0, e.index, e.value ? 1.0f : 0.0f);
       if (_hidProf >= 0) _ph.onButton(e.index, e.value != 0, *this);
@@ -441,6 +573,14 @@ void AnimStation::transport(Act a) {
         say("Teach OFF");
       }
       break; }
+    case Act::Torque: {                                  // all bus servos, armed or not.  servoFrame() releases them, and on the way back holds the pose they are in
+      bool any = false; for (int c = 0; c < CH; ++c) any |= hasSt(c);
+      if (!any) { say("No torque switch"); break; }      // RC servos / CRSF
+      if (_eng.state() == Engine::State::Play) { _eng.stop(millis()); }   // never jump to a playing take when torque returns
+      _torqueOff = !_torqueOff; for (int c = 0; c < CH; ++c) _torque[c] = -1;
+      invalidatePickup();
+      say(_torqueOff ? "Torque OFF" : "Torque ON", 2000);
+      break; }
     default: break;
   }
 }
@@ -457,7 +597,7 @@ void AnimStation::gain(int g) {
 void AnimStation::scrub(int v12) { _eng.seek((uint32_t)((uint64_t)_eng.take().lenMs * (uint32_t)v12 / VMAX), millis()); invalidatePickup(); }
 
 // ------------------------------------------------------------------ transport
-void AnimStation::doPlay() { if (!_eng.play(millis())) say("Nothing to play"); else invalidatePickup(); }
+void AnimStation::doPlay() { if (_torqueOff) { say("Torque is OFF"); return; } if (!_eng.play(millis())) say("Nothing to play"); else invalidatePickup(); }
 
 void AnimStation::doRec() {
   bool any = false; for (int c = 0; c < CH; ++c) any |= _eng.arm[c];
@@ -475,8 +615,8 @@ void AnimStation::doStop() {
 void AnimStation::autoSave() {
   if (!_eng.dirty) return;
   if (!_eng.take().name[0]) { char n[NAME_LEN + 1]; _store.uniqueName(n, sizeof n); strcpy(_eng.take().name, n); }
-  if (_store.save(_eng.take())) { _eng.dirty = false; say("Saved"); }
-  else say(_store.mounted() ? "SD write failed!" : "No SD - not saved", 2500);
+  if (_store.save(_eng.take())) { _eng.dirty = false; say(_store.disk() == Disk::Flash ? "Saved to flash" : "Saved"); }
+  else say(_store.lastError(), 2500);                    // e.g. "flash: unplug USB dev": the take stays in memory (take save / Stop again)
 }
 
 // ------------------------------------------------------------------ CRSF ---
@@ -632,6 +772,7 @@ void AnimStation::takeMenuClick() {
 
 bool AnimStation::handleInput(int delta, bool sp, bool lp) {
   if (_screen == Screen::Disk) { if (sp || lp) { delay(100); rp2040.reboot(); } return false; }     // leave USB disk mode = reboot (eject the drive on the PC first)
+  if (_screen == Screen::Monitor && delta) { _monView = (uint8_t)((_monView + (delta > 0 ? 1 : 2)) % 3); return false; }   // MIDI -> HID -> log
   if (_screen == Screen::Monitor || _screen == Screen::Link) { if (sp || lp) _screen = Screen::Menu; return false; }
   if (_screen == Screen::Menu) {
     int& cur = _mcur[(int)_menu]; int total = menuCount();
@@ -653,7 +794,7 @@ bool AnimStation::handleInput(int delta, bool sp, bool lp) {
   }
   if (_confirmDelete) {
     if (sp) {
-      if (_currentFile >= 0) _store.remove(_store.entry(_currentFile));
+      if (_currentFile >= 0 && !_store.remove(_store.entry(_currentFile))) { _confirmDelete = false; say(_store.lastError(), 2500); return false; }
       _eng.stop(millis()); _eng.dirty = false; _confirmDelete = false; _screen = Screen::Files; _store.scan(); _cursor = 0; _top = 0;
       say("Deleted");
     } else if (lp || delta) _confirmDelete = false;
@@ -682,7 +823,7 @@ void AnimStation::renderFiles(OledUi& ui) {
   ui.compactList("Takes", _store.count() + 1, _cursor, false,
     [](const void* c, int i, char* o, size_t n) {
       const AnimStation* a = (const AnimStation*)c;
-      if (i == 0) snprintf(o, n, a->_store.mounted() ? "<new take>" : "<new> NO SD!");
+      if (i == 0) snprintf(o, n, a->_store.mounted() ? "<new take>" : "<new> NO DISK!");
       else snprintf(o, n, "%s", a->_store.entry(i - 1).file);
     }, this);
 }
@@ -722,8 +863,10 @@ void AnimStation::mapsScan() {                           // names that start lik
 }
 
 int AnimStation::menuCount() const {
-  switch (_menu) { case Menu::Main: return 7; case Menu::Input: return 3; case Menu::Mapping: return 4; case Menu::Output: return 3; case Menu::System: return 2;
-    case Menu::Panels: return _nProf + 1; case Menu::Robots: return ROBOT_PRESETS + 1; case Menu::Network: return 7; default: return _nMaps + 1; }
+  switch (_menu) { case Menu::Main: return 7; case Menu::Input: return 3; case Menu::Mapping: return 4; case Menu::Output: return 3; case Menu::System: return 5;
+    case Menu::Panels: return _nProf + 1; case Menu::Robots: return ROBOT_PRESETS + 1; case Menu::Network: return 10;
+    case Menu::Scan: { AnimWeb& w = animWeb(); return (w.scanState() == AnimWeb::SCAN_DONE ? (w.scanCount() ? w.scanCount() : 1) : 1) + 1; }
+    default: return _nMaps + 1; }
 }
 
 void AnimStation::menuText(int i, char* b, size_t n) const {
@@ -737,7 +880,7 @@ void AnimStation::menuText(int i, char* b, size_t n) const {
         case 3: snprintf(b, n, "Out %s", _robot.name); break;
         case 4: if (w.mode() == AnimWeb::OFF) snprintf(b, n, "Wi-Fi off"); else snprintf(b, n, "WiFi %s", ip); break;
         case 5: snprintf(b, n, "Servo tools"); break;
-        default: snprintf(b, n, "System"); break;
+        default: snprintf(b, n, "System (%s)", _store.diskName()); break;
       }
       break; }
     case Menu::Input:
@@ -757,7 +900,13 @@ void AnimStation::menuText(int i, char* b, size_t n) const {
       else snprintf(b, n, "Back");
       break;
     case Menu::System:
-      if (i == 0) snprintf(b, n, "USB disk mode"); else snprintf(b, n, "Back");
+      switch (i) {
+        case 0: snprintf(b, n, "Disk: %s%s", _store.diskName(), _store.sdPresent() && _store.disk() == Disk::Flash ? " (SD too)" : ""); break;
+        case 1: { size_t u, t; if (_store.flashInfo(u, t)) snprintf(b, n, "Flash %u/%uk used", (unsigned)(u / 1024), (unsigned)(t / 1024)); else snprintf(b, n, "Flash: no file sys"); break; }
+        case 2: snprintf(b, n, "%s", millis() - _fmtArm < 3000 ? "Click again: ERASE" : "Format flash"); break;
+        case 3: snprintf(b, n, "USB disk mode (SD)"); break;
+        default: snprintf(b, n, "Back");
+      }
       break;
     case Menu::Panels:
       if (i < _nProf) snprintf(b, n, "%c%s", (i == _selProf) ? '*' : ' ', _prof[i].name); else snprintf(b, n, "Back");
@@ -767,15 +916,27 @@ void AnimStation::menuText(int i, char* b, size_t n) const {
       break;
     case Menu::Network: {
       AnimWeb& w = animWeb(); char ip[20]; w.ip(ip, sizeof ip);
+      bool off = w.mode() == AnimWeb::OFF;
       switch (i) {
-        case 0: snprintf(b, n, "%s", w.mode() == AnimWeb::OFF ? "Wi-Fi off: start" : "Wi-Fi on: stop"); break;
-        case 1: snprintf(b, n, "%s", w.mode() == AnimWeb::AP ? "Access point" : w.mode() == AnimWeb::JOINED ? (w.linkUp() ? "Joined" : "Joined: LOST") : w.mode() == AnimWeb::AP_FALLBACK ? "AP (join failed)" : "-"); break;
-        case 2: snprintf(b, n, "%s", w.mode() == AnimWeb::OFF ? "-" : w.ssid()); break;
+        case 0: snprintf(b, n, "%s", off ? "Wi-Fi off: start" : "Wi-Fi on: stop"); break;
+        case 1: snprintf(b, n, "%s", w.mode() == AnimWeb::AP ? "Access point" : w.mode() == AnimWeb::JOINED ? (w.linkUp() ? "Joined" : "Joined: LOST") : w.mode() == AnimWeb::AP_FALLBACK ? "AP (join failed)" : "Off"); break;
+        case 2: snprintf(b, n, "%s", off ? w.cfgSsid() : w.ssid()); break;   // off: the configured network
         case 3: snprintf(b, n, "IP %s", ip); break;
-        case 4: if (w.mode() == AnimWeb::JOINED) snprintf(b, n, "%d dBm", w.rssi()); else if (w.mode() == AnimWeb::OFF) snprintf(b, n, "-"); else snprintf(b, n, "pw %s", w.password()); break;
-        case 5: snprintf(b, n, "Reconnect"); break;
+        case 4: if (w.mode() == AnimWeb::JOINED) snprintf(b, n, "%d dBm", w.rssi()); else snprintf(b, n, "pw %s", off ? w.cfgPass() : w.password()); break;
+        case 5: snprintf(b, n, "Mode: %s", w.cfgJoin() ? "join network" : "access point"); break;
+        case 6: snprintf(b, n, "Autostart: %s", w.cfgAuto() ? "on" : "off"); break;
+        case 7: snprintf(b, n, "Scan networks >"); break;
+        case 8: snprintf(b, n, "Reconnect"); break;
         default: snprintf(b, n, "Back");
       }
+      break; }
+    case Menu::Scan: {
+      AnimWeb& w = animWeb(); int k = menuCount() - 1;
+      if (i >= k) snprintf(b, n, "Back");
+      else if (w.scanState() == AnimWeb::SCAN_BUSY) snprintf(b, n, "Scanning...");
+      else if (w.scanState() != AnimWeb::SCAN_DONE) snprintf(b, n, "Scan failed");
+      else if (!w.scanCount()) snprintf(b, n, "No networks found");
+      else snprintf(b, n, "%c%-4d%s", strcmp(w.scanSsid(i), w.cfgSsid()) ? ' ' : '*', w.scanRssi(i), w.scanSsid(i));
       break; }
     default:
       if (i < _nMaps) snprintf(b, n, "%c%s", (_mapOn && _mapSrc == MapSrc::Disk && !strcmp(_mapName, _maps[i])) ? '*' : ' ', _maps[i]);
@@ -798,7 +959,7 @@ bool AnimStation::menuClick(int i) {
       break;
     case Menu::Input:
       if (i == 0) { _mcur[(int)Menu::Panels] = _selProf; _menu = Menu::Panels; }
-      else if (i == 1) _screen = Screen::Monitor;
+      else if (i == 1) { _monView = (_hidSlot >= 0 && !usbHost.midiMounted()) ? 1 : 0; _screen = Screen::Monitor; }   // start on the device that is plugged in
       else _menu = Menu::Main;
       break;
     case Menu::Mapping:
@@ -812,8 +973,19 @@ bool AnimStation::menuClick(int i) {
       else _menu = Menu::Main;
       break;
     case Menu::System:
-      if (i == 0) { if (_eng.state() == Engine::State::Stop) { char m[48]; if (!diskMode(m, sizeof m)) say(m, 3000); } }
-      else _menu = Menu::Main;
+      if (i == 0) {                                      // SD <-> flash; without a card: look for one again (inserted after boot)
+        if (_eng.state() != Engine::State::Stop) { say("Stop the take first"); break; }
+        if (_store.disk() == Disk::Sd) _store.use(Disk::Flash);
+        else if (!_store.retrySd()) { say("No SD card", 2000); break; }
+        diskChanged(); say(_store.disk() == Disk::Sd ? "Using SD card" : "Using flash", 2000);
+      }
+      else if (i == 2) {
+        if (millis() - _fmtArm >= 3000) { _fmtArm = millis(); break; }
+        _fmtArm = 0; char m[48]; bool ok = _store.formatFlash(m, sizeof m); say(ok ? "Flash erased" : m, 2500);
+        if (ok && _store.disk() == Disk::Flash) diskChanged();
+      }
+      else if (i == 3) { if (_eng.state() == Engine::State::Stop) { char m[48]; if (!diskMode(m, sizeof m)) say(m, 3000); } }
+      else if (i == 4) _menu = Menu::Main;
       break;
     case Menu::Panels:
       if (i < _nProf) { if (loadProfile(i)) say(_prof[i].name); else { _selProf = i; say("Profile error"); } }
@@ -823,14 +995,30 @@ bool AnimStation::menuClick(int i) {
       if (i < ROBOT_PRESETS) { if (_eng.state() == Engine::State::Stop) { applyRobot(i, true); say(robotPresetName(i)); } else say("Stop the take first"); }
       _menu = Menu::Output;
       break;
-    case Menu::Network:
-      if (i == 0) { if (animWeb().running()) animWeb().end(); else { char m[96]; animWeb().begin(m, sizeof m); } }   // joining a network blocks up to ~15 s
-      else if (i == 5) {                                        // re-read /wifi.txt and try again (joins, or falls back to the AP); the progress bar shows on the OLED
-        char m[96]; if (animWeb().running()) animWeb().end(); animWeb().begin(m, sizeof m);
-        say(animWeb().mode() == AnimWeb::JOINED ? "Joined" : animWeb().mode() == AnimWeb::AP_FALLBACK ? "Join failed: AP" : "Wi-Fi on", 2000);
+    case Menu::Network: {
+      AnimWeb& w = animWeb(); char m[96];
+      if (i == 0) { if (w.running()) w.end(); else if (!w.begin(m, sizeof m)) say(m, 2500); }   // joining a network blocks up to ~15 s
+      else if (i == 5 || i == 6) {                              // settings are saved to /wifi.txt at once; a running Wi-Fi changes on "Reconnect"
+        if (i == 5) w.setJoin(!w.cfgJoin()); else w.setAuto(!w.cfgAuto());
+        if (!w.saveConfig(m, sizeof m)) say(m, 2500); else if (w.running() && i == 5) say("Reconnect to apply", 2000);
       }
-      else if (i == 6) _menu = Menu::Main;
-      break;
+      else if (i == 7) { if (w.startScan(m, sizeof m)) { _mcur[(int)Menu::Scan] = 0; _menu = Menu::Scan; } else say(m, 2000); }
+      else if (i == 8) {                                        // try again with the current settings (joins, or falls back to the AP); the progress bar shows on the OLED
+        if (w.running()) w.end();
+        w.begin(m, sizeof m);
+        say(w.mode() == AnimWeb::JOINED ? "Joined" : w.mode() == AnimWeb::AP_FALLBACK ? "Join failed: AP" : w.mode() == AnimWeb::OFF ? "Wi-Fi failed" : "Wi-Fi on", 2000);
+      }
+      else if (i == 9) _menu = Menu::Main;
+      break; }
+    case Menu::Scan: {
+      AnimWeb& w = animWeb(); int k = menuCount() - 1;
+      if (i >= k) { _menu = Menu::Network; break; }
+      if (w.scanState() == AnimWeb::SCAN_DONE && w.scanCount()) {   // pick = join this network (the password stays: set it with CLI "wifi pass" or in /wifi.txt)
+        char m[48]; w.setSsid(w.scanSsid(i)); w.setJoin(true);
+        say(w.saveConfig(m, sizeof m) ? "Saved; pw via CLI" : m, 2500);
+        _menu = Menu::Network;
+      } else if (w.scanState() != AnimWeb::SCAN_BUSY) { char m[32]; w.startScan(m, sizeof m); }   // failed / nothing found: click = scan again
+      break; }
     default:
       if (i < _nMaps) { char m[48]; bool ok = mapLoad(_maps[i], m, sizeof m); say(ok ? "Graph loaded" : m, 2000); if (ok) _menu = Menu::Mapping; }
       else _menu = Menu::Mapping;
@@ -840,12 +1028,16 @@ bool AnimStation::menuClick(int i) {
 
 void AnimStation::renderMenu(OledUi& ui) {
   if (millis() < _msgUntil) { ui.compactStatus("Menu", _msg, -1, nullptr, -1, nullptr); return; }
-  static const char* const T[] = {"Menu", "Input", "Map", "Out", "Sys", "Maps", "Panel", "Robot", "Wifi"};
+  static const char* const T[] = {"Menu", "Input", "Map", "Out", "Sys", "Maps", "Panel", "Robot", "Wifi", "Scan"};
   ui.compactList(T[(int)_menu], menuCount(), _mcur[(int)_menu], false,
     [](const void* c, int i, char* o, size_t n) { ((const AnimStation*)c)->menuText(i, o, n); }, this);
 }
 
 void AnimStation::renderMonitor(OledUi& ui) {
+  if (_monView == 0) renderMonMidi(ui); else if (_monView == 1) renderMonHid(ui); else renderMonLog(ui);
+}
+
+void AnimStation::renderMonLog(OledUi& ui) {
   auto& g = ui.gfx();
   g.setCursor(0, 0);
   g.printf("MON %.10s", _midiProf >= 0 ? _prof[_midiProf].name : "-");
@@ -883,6 +1075,82 @@ void AnimStation::renderLink(OledUi& ui) {
   g.setCursor(84, 24); g.print("v"); g.drawRect(91, 24, 30, 4, SSD1306_WHITE); int fl = v[5] * 28 / 255; if (fl > 0) g.fillRect(92, 25, fl, 2, SSD1306_WHITE);   // analog 1 (channel 6)
 }
 
+// ---- input monitor, graphic views ------------------------------------------------------------------------------
+// MIDI: one bar per continuous control and one box per button, in the order of the active profile's 'in' rules
+// (nanoKONTROL2: 8 faders, 8 knobs, then the buttons). Without a profile: every CC / note that came in, by number.
+// Relative encoders show the channel they move. A control that has not sent anything yet is a flat line / empty box.
+void AnimStation::renderMonMidi(OledUi& ui) {
+  auto& g = ui.gfx();
+  auto seen = [](const uint32_t* m, int n) { return (m[(n >> 5) & 3] >> (n & 31)) & 1u; };
+  struct Item { uint8_t kind; uint8_t num; uint8_t ch; };      // kind: 0 CC bar, 1 pitch-bend bar, 2 channel bar (rel), 3 CC box, 4 note box
+  static Item bars[48], boxes[64]; int nb = 0, nx = 0;
+  auto addBar = [&](uint8_t k, uint8_t num, uint8_t ch) { for (int i = 0; i < nb; ++i) if (bars[i].kind == k && bars[i].num == num) return; if (nb < 48) bars[nb++] = {k, num, ch}; };
+  auto addBox = [&](uint8_t k, uint8_t num) { for (int i = 0; i < nx; ++i) if (boxes[i].kind == k && boxes[i].num == num) return; if (nx < 64) boxes[nx++] = {k, num, 0}; };
+  bool prof = _midiProf >= 0 && _pm.inCount() > 0;
+  if (prof) {
+    Src src; uint16_t num; Act act; uint8_t ch;
+    for (int i = 0; _pm.inRule(i, src, num, act, ch); ++i) {
+      if (src == Src::Pb) { addBar(1, 0, 0); continue; }
+      if (src != Src::Cc && src != Src::Note) continue;
+      bool cont = act == Act::Val || act == Act::Knob || act == Act::Scrub || act == Act::Gain || act == Act::Rel || act == Act::Jog;
+      if (src == Src::Cc && cont) { if (act == Act::Rel && ch >= 1 && ch <= CH) addBar(2, (uint8_t)num, ch); else addBar(0, (uint8_t)num, 0); }
+      else addBox(src == Src::Cc ? 3 : 4, (uint8_t)num);
+    }
+  } else {
+    for (int n = 0; n < 128; ++n) if (seen(_ccSeen, n)) addBar(0, (uint8_t)n, 0);
+    if (_pbSeen) addBar(1, 0, 0);
+    for (int n = 0; n < 128; ++n) if (seen(_noteSeen, n)) addBox(4, (uint8_t)n);
+  }
+  g.setCursor(0, 0); g.printf("%-10.10s", prof ? _pm.name() : "MIDI in"); g.setCursor(66, 0); g.print(_monLast);
+  if (!nb && !nx) { g.setCursor(0, 16); g.print("no MIDI input yet"); return; }
+  if (nb) {                                                     // bars: y 9..22
+    int pitch = 128 / nb; if (pitch > 8) pitch = 8; if (pitch < 2) pitch = 2;
+    int w = pitch > 3 ? pitch - 1 : pitch - 1 > 0 ? pitch - 1 : 1;
+    for (int i = 0; i < nb && (i + 1) * pitch <= 128; ++i) {
+      const Item& it = bars[i]; int x = i * pitch; bool have; int v;   // v 0..127
+      if (it.kind == 1) { have = _pbSeen; v = _pbVal; }
+      else if (it.kind == 2) { have = true; v = _eng.out[it.ch - 1] * 127 / VMAX; }
+      else { have = seen(_ccSeen, it.num); v = _ccVal[it.num]; }
+      if (!have) { g.drawFastHLine(x, 22, w, SSD1306_WHITE); continue; }
+      int h = 1 + v * 13 / 127;
+      if (w >= 3) g.drawRect(x, 9, w, 14, SSD1306_WHITE);
+      g.fillRect(x, 23 - h, w, h, SSD1306_WHITE);
+    }
+  }
+  int y0 = nb ? 24 : 10;                                        // boxes: 4x3 on a 5 px grid, rows until the screen ends
+  for (int i = 0; i < nx; ++i) {
+    int x = (i % 25) * 5, y = y0 + (i / 25) * 4; if (y + 3 > 32) break;
+    const Item& it = boxes[i];
+    bool on = it.kind == 3 ? (seen(_ccSeen, it.num) && _ccVal[it.num] >= 64) : seen(_noteOn, it.num);
+    if (on) g.fillRect(x, y, 4, 3, SSD1306_WHITE); else g.drawRect(x, y, 4, 3, SSD1306_WHITE);
+  }
+}
+
+// HID: the BetaFPV radio as two sticks + its switches / knobs, other devices as centred bars; buttons as a grid.
+void AnimStation::renderMonHid(OledUi& ui) {
+  auto& g = ui.gfx();
+  g.setCursor(0, 0); g.printf("%-10.10s", _hidProf >= 0 ? _prof[_hidProf].name : "HID in"); g.setCursor(66, 0); g.print(_monLast);
+  if (_hidSlot < 0 || !_hidAxSeen) { g.setCursor(0, 16); g.print(_hidSlot < 0 ? "no HID device" : "waiting for data"); return; }
+  auto u8 = [this](int a) { return (_hidAxSeen >> a) & 1 ? (int)((_hidAx[a] + 32768) >> 8) : 128; };   // 0..255, 128 = centre / unknown
+  bool betafpv = usbHost.vid(_hidSlot) == 0x0483 && usbHost.pid(_hidSlot) == 0x572B;
+  int first = 0, x0 = 0;
+  if (betafpv) {                                                // axes (anim_profiles.cpp): 0 right-H, 1 right-V, 2 left-V, 3 left-H, 4 SC, 5 SB, 6 SA, 7 aux
+    joy(g, 11, 20, 11, u8(3), u8(2)); joy(g, 37, 20, 11, u8(0), u8(1));
+    first = 4; x0 = 52;
+  }
+  for (int a = first, k = 0; a < 8; ++a) {                      // remaining axes: bar from the centre (sticks, SpaceMouse) - a 3-way switch shows as empty / half / full
+    if (!((_hidAxSeen >> a) & 1)) continue;
+    int x = x0 + k * (betafpv ? 6 : 9), w = betafpv ? 4 : 7; ++k;
+    g.drawRect(x, 9, w, 23, SSD1306_WHITE);
+    int v = _hidAx[a] * 10 / 32768;                             // -10..10 px around y 20
+    if (v > 0) g.fillRect(x, 20 - v, w, v + 1, SSD1306_WHITE); else if (v < 0) g.fillRect(x, 20, w, 1 - v, SSD1306_WHITE); else g.drawFastHLine(x, 20, w, SSD1306_WHITE);
+  }
+  for (int b = 0; b < 32; ++b) {                                // buttons: 8 x 4 grid at the right edge
+    int x = 88 + (b % 8) * 5, y = 11 + (b / 8) * 5;
+    if ((_hidBtn >> b) & 1) g.fillRect(x, y, 4, 4, SSD1306_WHITE); else g.drawPixel(x + 1, y + 1, SSD1306_WHITE);
+  }
+}
+
 void AnimStation::renderTake(OledUi& ui) {
   auto& g = ui.gfx();
   uint32_t now = millis();
@@ -897,7 +1165,7 @@ void AnimStation::renderTake(OledUi& ui) {
              (unsigned long)(t.lenMs / 1000), (unsigned long)((t.lenMs / 100) % 10));
   }
   bool stRobot = false; for (int c = 0; c < CH; ++c) stRobot |= hasSt(c);
-  if (_servoIo && stRobot) { g.setCursor(122, 0); g.print(_stErr > 5 ? "!" : (_teach ? "T" : " ")); }
+  if (_servoIo && stRobot) { g.setCursor(122, 0); g.print(_stErr > 5 ? "!" : (_torqueOff ? "L" : _teach ? "T" : " ")); }
   for (int c = 0; c < CH; ++c) {                          // flags: R arm / S solo / M mute / . has data / - empty / x unused
     char f = _robot.ch[c].tgt == Tgt::Off ? 'x' : _eng.arm[c] ? 'R' : _eng.solo[c] ? 'S' : _eng.mute[c] ? 'M' : _eng.hasData(c) ? '.' : '-';
     if (c == _sel) { g.fillRect(c * 8, 8, 8, 8, SSD1306_WHITE); g.setTextColor(SSD1306_BLACK); }

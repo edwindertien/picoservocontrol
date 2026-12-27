@@ -1,0 +1,87 @@
+# Behringer BCF2000, preset 1 (factory: all controls send CC on channel 1), USB mode U-1.  NOT TESTED ON HARDWARE YET.
+# CC numbers are from the QLC+ profile of the BCF2000, not checked here: compare with the MIDI monitor.
+# Buttons: ASSUMED 'toggle on' (the factory mode): one press sends 127, the next sends 0.  'tog' = every message is a press.
+#   If one press switches twice (on and straight off again), the buttons are momentary ('toggle off'): remove ',tog'.
+# The faders are INPUT ONLY: nothing is sent to CC 81-88, so the motors do not move (they would pull against your hand).
+# Encoder group 1 only; groups 2-4 (CC 9-32), pushes 41-64 and the foot pedals (CC 93, 94) are free for a mapping graph.
+panel,BCF2000
+kind,midi
+usb,1397,00bc
+chan,0
+ochan,1
+# faders = channels 1-8
+in,cc,81,val,1
+in,cc,82,val,2
+in,cc,83,val,3
+in,cc,84,val,4
+in,cc,85,val,5
+in,cc,86,val,6
+in,cc,87,val,7
+in,cc,88,val,8
+# encoders = channels 9-16 ('val': the ring feedback below keeps the encoder at the channel's value); push = solo
+in,cc,1,val,9
+in,cc,2,val,10
+in,cc,3,val,11
+in,cc,4,val,12
+in,cc,5,val,13
+in,cc,6,val,14
+in,cc,7,val,15
+in,cc,8,val,16
+in,cc,33,solo,9,tog
+in,cc,34,solo,10,tog
+in,cc,35,solo,11,tog
+in,cc,36,solo,12,tog
+in,cc,37,solo,13,tog
+in,cc,38,solo,14,tog
+in,cc,39,solo,15,tog
+in,cc,40,solo,16,tog
+# upper button row = arm 1-8, lower row = arm 9-16
+in,cc,65,arm,1,tog
+in,cc,66,arm,2,tog
+in,cc,67,arm,3,tog
+in,cc,68,arm,4,tog
+in,cc,69,arm,5,tog
+in,cc,70,arm,6,tog
+in,cc,71,arm,7,tog
+in,cc,72,arm,8,tog
+in,cc,73,arm,9,tog
+in,cc,74,arm,10,tog
+in,cc,75,arm,11,tog
+in,cc,76,arm,12,tog
+in,cc,77,arm,13,tog
+in,cc,78,arm,14,tog
+in,cc,79,arm,15,tog
+in,cc,80,arm,16,tog
+# four buttons at the lower right
+in,cc,89,home,-,tog
+in,cc,90,loop,-,tog
+in,cc,91,playtoggle,-,tog
+in,cc,92,rectoggle,-,tog
+# feedback: rings and button LEDs
+out,cc,1,pos,9,0,127
+out,cc,2,pos,10,0,127
+out,cc,3,pos,11,0,127
+out,cc,4,pos,12,0,127
+out,cc,5,pos,13,0,127
+out,cc,6,pos,14,0,127
+out,cc,7,pos,15,0,127
+out,cc,8,pos,16,0,127
+out,cc,65,arm,1,0,127
+out,cc,66,arm,2,0,127
+out,cc,67,arm,3,0,127
+out,cc,68,arm,4,0,127
+out,cc,69,arm,5,0,127
+out,cc,70,arm,6,0,127
+out,cc,71,arm,7,0,127
+out,cc,72,arm,8,0,127
+out,cc,73,arm,9,0,127
+out,cc,74,arm,10,0,127
+out,cc,75,arm,11,0,127
+out,cc,76,arm,12,0,127
+out,cc,77,arm,13,0,127
+out,cc,78,arm,14,0,127
+out,cc,79,arm,15,0,127
+out,cc,80,arm,16,0,127
+out,cc,90,loop,-,0,127
+out,cc,91,play,-,0,127
+out,cc,92,rec,-,0,127

@@ -171,7 +171,8 @@ namespace HW {
   static constexpr uint8_t  SERVO_TX_PIN   = 8;
   static constexpr uint8_t  SERVO_RX_PIN   = 9;
   static constexpr int8_t   SERVO_DE_PIN   = 20;      // /EN_ST (assumed active high = TX)
-  static constexpr uint32_t SERVO_BAUD     = 1000000UL;
+  static constexpr uint32_t SERVO_BAUD     = 1000000UL;   // speed stored in the servos (after power-up)
+  static constexpr int      SERVO_RUN_BAUD_IDX = 2;       // BAUD_TABLE index the station runs them at: 250k.  At 1M and 500k the answers reach the Pico smeared (measured 2026-12-27: 0/20 read, 250k 20/20)
 
   // RS485 / Dynamixel port (used by dxl1Bus / dxl2Bus)
   static constexpr uint8_t  DXL_TX_PIN     = 0;

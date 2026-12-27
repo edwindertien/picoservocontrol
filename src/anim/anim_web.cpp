@@ -1,9 +1,9 @@
 #include "anim_web.h"
 #include <WiFi.h>
 #include <WebServer.h>
-#include <SD.h>
 #include "anim_station.h"
 #include "../app/web_page.h"
+#include "../drivers/usb_host_engine.h"
 
 #if defined(BOARD_ANIM_PICO2W)
 void bootStage(const char* what, int pct);            // main.cpp: full-screen status line (the join below blocks for up to 15 s)
@@ -51,34 +51,82 @@ static bool hasWord(const char* s, const char* w) {      // case-insensitive sub
   return false;
 }
 
-void AnimWeb::loadConfig(bool& autoFlag) {
-  autoFlag = false; _join = false;
-  if (!_st._store.mounted()) return;
-  File f = SD.open("/wifi.txt", FILE_READ);
-  if (!f) return;
-  char line[4][70]; int n = 0; size_t k = 0; int c;
-  while (n < 4 && (c = f.read()) >= 0) {
+void AnimWeb::reloadConfig() {
+  strcpy(_ssid, "AnimStation"); strcpy(_pass, "animation"); _join = _auto = false;   // defaults = no /wifi.txt
+  _cfgLoaded = true;
+  static char buf[256]; size_t len = 0;
+  if (!_st._store.readText("/wifi.txt", buf, sizeof buf, len)) return;
+  char line[4][70]; int n = 0; size_t k = 0;
+  for (size_t i = 0; i < len && n < 4; ++i) {
+    char c = buf[i];
     if (c == '\n' || c == '\r') { if (k) { line[n][k] = 0; ++n; k = 0; } continue; }
-    if (k + 1 < sizeof line[0]) line[n][k++] = (char)c;
+    if (k + 1 < sizeof line[0]) line[n][k++] = c;
   }
   if (k && n < 4) { line[n][k] = 0; ++n; }
-  f.close();
-  if (n >= 1 && strlen(line[0]) > 0 && strlen(line[0]) <= 32) strcpy(_ssid, line[0]);
-  if (n >= 2 && strlen(line[1]) >= 8 && strlen(line[1]) <= 63) strcpy(_pass, line[1]);
+  if (n >= 1) setSsid(line[0]);
+  if (n >= 2) setPass(line[1]);
   for (int i = 2; i < n; ++i) {                          // line 3 / 4 are flags; either order, "auto join" on one line works too
-    if (hasWord(line[i], "auto")) autoFlag = true;
+    if (hasWord(line[i], "auto")) _auto = true;
     if (hasWord(line[i], "join") || hasWord(line[i], "client")) _join = true;
   }
 }
 
+bool AnimWeb::setSsid(const char* s) { size_t l = strlen(s); if (!l || l > 32) return false; strcpy(_ssid, s); return true; }
+bool AnimWeb::setPass(const char* p) { size_t l = strlen(p); if (l < 8 || l > 63) return false; strcpy(_pass, p); return true; }
+
+bool AnimWeb::saveConfig(char* msg, size_t n) {
+  char t[160];
+  snprintf(t, sizeof t, "%s\n%s\n%s\n%s\n", _ssid, _pass, _auto ? "auto" : "manual", _join ? "join" : "ap");
+  if (!_st._store.writeText("/wifi.txt", t)) { snprintf(msg, n, "%s", _st._store.lastError()); return false; }
+  snprintf(msg, n, "saved /wifi.txt (%s)", _st._store.diskName());
+  return true;
+}
+
 void AnimWeb::autostart() {
-  bool a = false; loadConfig(a);
-  if (a) { char m[96]; begin(m, sizeof m); Serial.printf("[wifi] %s\n", m); }
+  reloadConfig();
+  if (_auto) { char m[96]; begin(m, sizeof m); Serial.printf("[wifi] %s\n", m); }
+}
+
+bool AnimWeb::startScan(char* msg, size_t n) {
+  if (_scan == SCAN_BUSY) { snprintf(msg, n, "scanning"); return true; }
+  if (_on && _mode != JOINED) { snprintf(msg, n, "stop Wi-Fi first"); return false; }   // the radio is busy being the access point
+  _scanRadioWasOff = !_on;
+  _nScan = 0;
+  if (WiFi.scanNetworks(true) != -1) { _scan = SCAN_FAIL; snprintf(msg, n, "scan failed"); if (_scanRadioWasOff) WiFi.disconnect(); return false; }
+  _scan = SCAN_BUSY; _scanT0 = millis();
+  snprintf(msg, n, "scanning");
+  return true;
+}
+
+void AnimWeb::pollScan() {
+  int r = WiFi.scanComplete();
+  if (r < 0 && millis() - _scanT0 < 12000) return;      // still busy (the driver gives up after ~10 s)
+  _nScan = 0;
+  for (int i = 0; i < r; ++i) {                           // one line per network name (strongest access point), hidden networks left out
+    const char* s = WiFi.SSID(i); int rs = (int)WiFi.RSSI(i);
+    if (!s || !*s || strlen(s) > 32) continue;
+    int k = 0; while (k < _nScan && strcmp(_scanSsid[k], s)) ++k;
+    if (k < _nScan) { if (rs > _scanRssi[k]) _scanRssi[k] = (int8_t)rs; continue; }
+    if (_nScan < SCAN_MAX) { strcpy(_scanSsid[_nScan], s); _scanRssi[_nScan] = (int8_t)(rs < -127 ? -127 : rs); ++_nScan; }
+    else {                                                // list full: replace the weakest if this one is stronger
+      int w = 0; for (int j = 1; j < _nScan; ++j) if (_scanRssi[j] < _scanRssi[w]) w = j;
+      if (rs > _scanRssi[w]) { strcpy(_scanSsid[w], s); _scanRssi[w] = (int8_t)rs; }
+    }
+  }
+  for (int i = 1; i < _nScan; ++i) {                      // strongest first
+    char s[33]; strcpy(s, _scanSsid[i]); int8_t v = _scanRssi[i]; int j = i - 1;
+    while (j >= 0 && _scanRssi[j] < v) { strcpy(_scanSsid[j + 1], _scanSsid[j]); _scanRssi[j + 1] = _scanRssi[j]; --j; }
+    strcpy(_scanSsid[j + 1], s); _scanRssi[j + 1] = v;
+  }
+  WiFi.scanDelete();
+  if (_scanRadioWasOff && !_on) WiFi.disconnect();      // radio back off, so begin() starts from scratch
+  _scan = r < 0 ? SCAN_FAIL : SCAN_DONE;
 }
 
 bool AnimWeb::begin(char* msg, size_t n) {
   if (_on) { status(msg, n); return true; }
-  bool a; loadConfig(a);
+  if (_scan == SCAN_BUSY) { snprintf(msg, n, "scan still running"); return false; }
+  if (!_cfgLoaded) reloadConfig();
   _mode = OFF;
   if (_join) {                                           // client of an existing network
     WiFi.mode(WIFI_STA);
@@ -132,19 +180,23 @@ void AnimWeb::status(char* out, size_t n) const {
     case AP:          snprintf(out, n, "access point '%s' (password '%s'), open http://%s/", _ssid, _pass, a); break;
     case AP_FALLBACK: snprintf(out, n, "could not join '%s': access point 'AnimStation' (password 'animation'), open http://%s/", _ssid, a); break;
     case JOINED:      snprintf(out, n, "joined '%s' (%s, %d dBm), open http://%s/ or http://animstation.local/", _ssid, linkUp() ? "up" : "connection lost", rssi(), a); break;
-    default:          snprintf(out, n, "off");
+    default:          snprintf(out, n, "off; settings: %s '%s', autostart %s", _join ? "join" : "access point", _ssid, _auto ? "on" : "off");
   }
 }
 
-void AnimWeb::tick() { if (_on) srv.handleClient(); }
+void AnimWeb::tick() {
+  if (_scan == SCAN_BUSY) pollScan();
+  if (_on) srv.handleClient();
+}
 
 void AnimWeb::routes() {
   static bool done = false; if (done) return; done = true;
   AnimStation& st = _st;
 
   srv.on("/", HTTP_GET, [&st]() {
-    if (st._store.mounted() && SD.exists("/www/index.html")) {
-      File f = SD.open("/www/index.html", FILE_READ);
+    fs::FS* d = st._store.fs();
+    if (d && d->exists("/www/index.html")) {
+      File f = d->open("/www/index.html", "r");
       if (f) { srv.streamFile(f, "text/html"); f.close(); return; }
     }
     srv.sendHeader("Content-Encoding", "gzip");
@@ -227,6 +279,48 @@ void AnimWeb::routes() {
   srv.on("/api/maps/load", HTTP_POST, [&st]() {
     char nm[24], m[80]; if (!jget(srv.arg("plain"), "name", nm, sizeof nm) || !nameOk(nm)) { jerr("bad name"); return; }
     if (st.mapLoad(nm, m, sizeof m)) jok(m); else jerr(m);
+  });
+
+  // ---- control-panel profiles (/panels/*.map on the selected disk + the built-in ones)
+  srv.on("/api/panels", HTTP_GET, [&st]() {
+    auto clean = [](String& s, const char* p) { for (; *p; ++p) s += (*p == '"' || *p == '\\' || (uint8_t)*p < 32) ? ' ' : *p; };
+    String s; s.reserve(2400);
+    s += "{\"disk\":\""; s += st._store.diskName(); s += "\",\"locked\":";      // locked: flash cannot be written while a USB device is attached
+    s += (st._store.disk() == Anim::Disk::Flash && usbHost.hasDevice() && !Anim::Store::forceFlashWrites) ? "true" : "false";
+    s += ",\"usb\":["; bool first = true;
+    for (int k = 0; k < 4; ++k) if (usbHost.vid(k)) { char u[16]; snprintf(u, sizeof u, "%s\"%04x,%04x\"", first ? "" : ",", usbHost.vid(k), usbHost.pid(k)); s += u; first = false; }
+    s += "],\"panels\":[";
+    for (int i = 0; i < st._nProf; ++i) {
+      char id[24]; st.panelId(i, id, sizeof id);
+      if (i) s += ",";
+      s += "{\"id\":\""; clean(s, id); s += "\",\"name\":\""; clean(s, st._prof[i].name);
+      s += "\",\"builtin\":"; s += st._prof[i].builtin >= 0 ? "true" : "false";
+      s += ",\"active\":"; s += (i == st._midiProf || i == st._hidProf) ? "true}" : "false}";
+    }
+    s += "]}"; json(200, s.c_str());
+  });
+
+  srv.on("/api/panel", HTTP_GET, [&st]() {
+    size_t len = 0; const char* t = st.panelText(st.panelIndex(srv.arg("id").c_str()), len);
+    if (!t) { jerr("no such profile, or it cannot be read"); return; }
+    srv.sendHeader("Cache-Control", "no-store"); srv.send(200, "text/plain", t);
+  });
+
+  srv.on("/api/panel", HTTP_PUT, [&st]() {
+    const String& nm = srv.arg("name"); const String& b = srv.arg("plain"); char m[96];
+    if (!nameOk(nm.c_str()) || nm.length() > 19) { jerr("name: letters, digits, _ and - (max 19)"); return; }
+    if (st.panelSave(nm.c_str(), b.c_str(), b.length(), m, sizeof m)) jok(m); else jerr(m);
+  });
+
+  srv.on("/api/panels/use", HTTP_POST, [&st]() {
+    char id[24]; if (!jget(srv.arg("plain"), "id", id, sizeof id)) { jerr("need id"); return; }
+    int i = st.panelIndex(id); if (i < 0) { jerr("no such profile"); return; }
+    if (st.loadProfile(i)) jok(st._prof[i].name); else jerr("profile has no rules or cannot be read");
+  });
+
+  srv.on("/api/panels/delete", HTTP_POST, [&st]() {
+    char id[24], m[96]; if (!jget(srv.arg("plain"), "id", id, sizeof id)) { jerr("need id"); return; }
+    if (st.panelDelete(st.panelIndex(id), m, sizeof m)) jok(m); else jerr(m);
   });
 
   srv.onNotFound([]() { srv.send(404, "text/plain", "not found"); });

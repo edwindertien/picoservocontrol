@@ -329,14 +329,22 @@ void App::scanBus() {
   }
 }
 
+uint32_t App::scanSpeed(uint32_t baud) {
+#if defined(BOARD_ANIM_PICO2W)
+  const uint32_t run = BAUD_TABLE[HW::SERVO_RUN_BAUD_IDX];
+  if (_app.protocol == BusProtocol::ST3215 && baud > run) { st3215Bus.linkAt(baud, HW::SERVO_RUN_BAUD_IDX); return run; }   // answers are unreadable above this speed: slow the servos down (not stored)
+#endif
+  _bus->setBaud(baud);
+  return baud;
+}
+
 void App::scanBusWithUi() {
   _app.lastPingId = -1;
   _app.servoCount = 0;
   _app.activeIndex = 0;
 
   int baudCnt; const uint32_t* baudTbl = activeBaudTable(baudCnt);
-  uint32_t baud = baudTbl[clampInt(_app.scanBaudIndex, 0, baudCnt - 1)];
-  _bus->setBaud(baud);
+  uint32_t baud = scanSpeed(baudTbl[clampInt(_app.scanBaudIndex, 0, baudCnt - 1)]);
 
   if (_app.oledOk) _ui.drawScanProgress(baud, 0, 0, 253);
 
@@ -362,6 +370,10 @@ void App::scanBusWithUi() {
 
   if (aborted && _app.oledOk)
     _ui.splash("Scan stopped", String(_app.servoCount) + " found");
+#if defined(BOARD_ANIM_PICO2W)
+  Serial.printf("[scan] %s, %lu baud, up to id %d: %d servo(s)\n", _bus->protocolName(), (unsigned long)baud, _app.lastPingId, (int)_app.servoCount);
+  if (!aborted && _app.oledOk) { _ui.splash("Scan done", String(_app.servoCount) + " found", _bus->protocolName()); delay(1200); }
+#endif
 
   _app.activeIndex = 0;
   if (hasActiveServo()) {
@@ -379,7 +391,7 @@ void App::scanBusWithUi() {
 
 // Returns true if the scan was aborted by long press
 bool App::scanBusAtBaud(uint32_t baud) {
-  _bus->setBaud(baud);
+  scanSpeed(baud);
   _app.scanAllCurrentBaud = baud;
   int baudCnt; activeBaudTable(baudCnt);
   if (_app.oledOk)
@@ -427,7 +439,7 @@ void App::scanAllBauds() {
         break;
       }
     }
-    _bus->setBaud(tbl[clampInt(_app.scanBaudIndex, 0, cnt - 1)]);
+    scanSpeed(tbl[clampInt(_app.scanBaudIndex, 0, cnt - 1)]);
   }
 
   if (hasActiveServo()) {
@@ -478,6 +490,7 @@ void App::loadStagedConfigFromActive() {
   _app.cfg.centerOffset = ok ? loadedOfs  : 0;
   _app.cfg.mode         = ok ? loadedMode : 0;
   _app.cfg.baudIndex    = ok ? loadedBaud : 0;
+  _loadedBaudIndex      = _app.cfg.baudIndex;
 }
 
 void App::selectNextServo() {
@@ -999,7 +1012,13 @@ void App::handleInput() {
     case ScreenId::SelectProtocol: handleSelectProtocolInput(delta, shortPress, longPress); break;
 #if defined(BOARD_ANIM_PICO2W)
     case ScreenId::Anim:
-      if (animStation.handleInput(delta, shortPress, longPress)) enterScreen(ScreenId::Home, 0, false);
+      if (animStation.handleInput(delta, shortPress, longPress)) {
+        if (animStation.usesServoBus()) {   // robot with ST3215 servos: start the tools on that port, protocol and baud rate
+          _app.protocol = BusProtocol::ST3215; setBus(busForProtocol(_app.protocol));
+          _app.scanBaudIndex = 0;             // 1M: scanSpeed() moves the servos to the running speed; the bus stays as the station left it
+        }
+        enterScreen(ScreenId::Home, 0, false);
+      }
       break;
 #endif
     default: break;
@@ -1749,7 +1768,11 @@ bool App::saveStagedConfig() {
     return failWith("Offset write failed");
   if (!_bus->saveMode(oldId, _app.cfg.mode))
     return failWith("Mode write failed");
-  if (!_bus->saveBaud(oldId, _app.cfg.baudIndex))
+  bool keepBaud = false;
+#if defined(BOARD_ANIM_PICO2W)
+  keepBaud = _app.protocol == BusProtocol::ST3215 && _app.cfg.baudIndex == _loadedBaudIndex;   // not edited: this is the station's temporary speed, do not store it in the servo
+#endif
+  if (!keepBaud && !_bus->saveBaud(oldId, _app.cfg.baudIndex))
     return failWith("Baud write failed");
 
   _app.cfg.dirty = false;

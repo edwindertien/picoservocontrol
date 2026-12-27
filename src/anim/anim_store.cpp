@@ -1,11 +1,15 @@
 #include "anim_store.h"
 #include "../config.h"
+#include "../drivers/usb_host_engine.h"
 #include <SD.h>
+#include <LittleFS.h>
 #include <SPI.h>
 #include <string.h>
 #include <strings.h>
 
 namespace Anim {
+
+bool Store::forceFlashWrites = false;
 
 namespace {
 struct SdSrc : ByteSource { File& f; explicit SdSrc(File& file) : f(file) {} int read() override { return f.read(); } };
@@ -16,24 +20,90 @@ const char* DIR_PATH = "/anim";
 bool endsWithNoCase(const char* s, const char* ext) {
   size_t a = strlen(s), b = strlen(ext); return a >= b && strcasecmp(s + a - b, ext) == 0;
 }
+bool flashWriteSafe() { return Store::forceFlashWrites || !usbHost.hasDevice(); }   // flash erase parks core 1 = the USB host
+void mkParent(fs::FS& fs, const char* path) {          // FAT needs the folder first (LittleFS makes it itself)
+  const char* s = strrchr(path, '/'); if (!s || s == path) return;
+  char dir[40]; size_t l = (size_t)(s - path); if (l >= sizeof dir) return;
+  memcpy(dir, path, l); dir[l] = 0;
+  if (!fs.exists(dir)) fs.mkdir(dir);
+}
 }
 
-bool Store::begin() {
+bool Store::mountSd() {
   SPI1.setRX(HW::SD_MISO_PIN);
   SPI1.setTX(HW::SD_MOSI_PIN);
   SPI1.setSCK(HW::SD_SCK_PIN);
-  _mounted = SD.begin(HW::SD_CS_PIN, SPI1);
-  if (_mounted && !SD.exists(DIR_PATH)) SD.mkdir(DIR_PATH);
-  if (_mounted) scan();
-  return _mounted;
+  return SD.begin(HW::SD_CS_PIN, SPI1);
 }
 
-void Store::unmount() { if (_mounted) SD.end(false); _mounted = false; _n = 0; }   // keep SPI1 configured: the raw card driver uses it next
+bool Store::mountFlash(bool mayFormat) {
+  if (_flashOk) return true;
+  LittleFS.setConfig(LittleFSConfig(false));            // never format behind the user's back while a USB device is attached
+  if (LittleFS.begin()) { _flashOk = true; flashStat(); return true; }
+  if (!mayFormat || !flashWriteSafe()) return false;
+  Serial.println(F("[disk] flash has no file system yet: formatting"));
+  _flashOk = LittleFS.format() && LittleFS.begin();
+  flashStat();
+  return _flashOk;
+}
+
+bool Store::begin() {
+  _sdOk = mountSd();
+  mountFlash(!_sdOk);                                   // an empty flash is formatted at boot only when it is the disk we need (quick: two blocks)
+  use(_sdOk ? Disk::Sd : Disk::Flash);
+  Serial.printf("[disk] SD %s, flash %s -> using %s\n", _sdOk ? "found" : "none", _flashOk ? "ok" : "not formatted", diskName());
+  return mounted();
+}
+
+bool Store::use(Disk d) {
+  if (d == Disk::Sd && !_sdOk) return false;
+  _disk = d;
+  _fs = d == Disk::Sd ? (fs::FS*)&SDFS : (d == Disk::Flash && _flashOk) ? (fs::FS*)&LittleFS : nullptr;
+  scan();
+  return true;
+}
+
+bool Store::retrySd() {
+  if (!_sdOk) { SD.end(false); _sdOk = mountSd(); }
+  return _sdOk && use(Disk::Sd);
+}
+
+void Store::unmount() {                                 // keep SPI1 configured: the raw card driver uses it next
+  if (_sdOk) SD.end(false);
+  _sdOk = false; _fs = nullptr; _disk = Disk::None; _n = 0;
+}
+
+void Store::flashStat() {
+  _fUsed = _fTotal = 0;
+  FSInfo i; if (_flashOk && LittleFS.info(i)) { _fUsed = i.usedBytes; _fTotal = i.totalBytes; }
+}
+
+bool Store::formatFlash(char* msg, size_t n) {
+  if (!flashWriteSafe()) { snprintf(msg, n, "unplug the USB device first"); return false; }
+  if (_flashOk) LittleFS.end();
+  _flashOk = false;
+  LittleFS.setConfig(LittleFSConfig(false));
+  _flashOk = LittleFS.format() && LittleFS.begin();
+  flashStat();
+  if (_disk == Disk::Flash) use(Disk::Flash);
+  snprintf(msg, n, _flashOk ? "flash formatted" : "flash format FAILED");
+  return _flashOk;
+}
+
+bool Store::canWrite(char* why, size_t n) {
+  const char* e = nullptr;
+  if (_disk == Disk::None) e = "no SD card or flash";
+  else if (_disk == Disk::Flash && !flashWriteSafe()) e = "flash: unplug USB dev";   // <= 21 characters: shown on the OLED
+  else if (_disk == Disk::Flash && !_flashOk) { if (mountFlash(true)) use(Disk::Flash); else e = "flash not formatted"; }
+  if (e) { snprintf(_err, sizeof _err, "%s", e); if (why && n) snprintf(why, n, "%s", e); return false; }
+  return true;
+}
 
 int Store::scan() {
   _n = 0;
-  if (!_mounted) return 0;
-  File dir = SD.open(DIR_PATH);
+  if (_disk == Disk::Flash) flashStat();
+  if (!_fs) return 0;
+  File dir = _fs->open(DIR_PATH, "r");
   if (!dir) return 0;
   for (File f = dir.openNextFile(); f && _n < MAX_FILES; f = dir.openNextFile()) {
     if (f.isDirectory()) continue;
@@ -65,7 +135,7 @@ int Store::scan() {
 
 bool Store::load(const FileEntry& e, Take& t) {
   char path[48]; snprintf(path, sizeof path, "%s/%s", DIR_PATH, e.file);
-  File f = SD.open(path, FILE_READ);
+  File f = _fs->open(path, "r");
   if (!f) return false;
   t.name[0] = 0;
   SdSrc src(f);
@@ -79,23 +149,25 @@ bool Store::load(const FileEntry& e, Take& t) {
 
 bool Store::writeFile(const char* path, const Take& t, Fmt fm) {
   char tmp[48]; snprintf(tmp, sizeof tmp, "%s/_tmp.wr", DIR_PATH);
-  SD.remove(tmp);
-  File f = SD.open(tmp, "w");
-  if (!f) return false;
+  mkParent(*_fs, tmp);
+  _fs->remove(tmp);
+  File f = _fs->open(tmp, "w");
+  if (!f) { snprintf(_err, sizeof _err, "cannot write %s", diskName()); return false; }
   SdSink sink(f);
   if (fm == Fmt::Mid) writeMid(sink, t); else writeCsv(sink, t);
   f.close();
-  if (!sink.ok) { SD.remove(tmp); return false; }
-  SD.remove(path);
-  return SD.rename(tmp, path);
+  if (!sink.ok) { _fs->remove(tmp); snprintf(_err, sizeof _err, "%s full?", diskName()); return false; }
+  _fs->remove(path);
+  if (!_fs->rename(tmp, path)) { snprintf(_err, sizeof _err, "%s write failed", diskName()); return false; }
+  return true;
 }
 
 bool Store::save(const Take& t) {
-  if (!_mounted) return false;
+  if (!canWrite()) return false;
   char path[56];
   snprintf(path, sizeof path, "%s/%s%s", DIR_PATH, t.name, fmtExt(t.fmt));
   bool ok = writeFile(path, t, t.fmt);
-  if (ok && t.fmt == Fmt::Csv && EXPORT_MID) {
+  if (ok && t.fmt == Fmt::Csv && EXPORT_MID && _disk == Disk::Sd) {   // no .mid twin in flash: space is tight there
     snprintf(path, sizeof path, "%s/%s.mid", DIR_PATH, t.name);
     writeFile(path, t, Fmt::Mid);                   // best effort: DAW-friendly copy
   }
@@ -104,13 +176,13 @@ bool Store::save(const Take& t) {
 }
 
 bool Store::remove(const FileEntry& e) {
-  if (!_mounted) return false;
+  if (!canWrite()) return false;
   char path[48]; snprintf(path, sizeof path, "%s/%s", DIR_PATH, e.file);
-  bool ok = SD.remove(path);
+  bool ok = _fs->remove(path);
   if (e.fmt == Fmt::Csv) {                          // also drop the auto-exported twin
     size_t base = strlen(e.file) - 4;
     char twin[48]; snprintf(twin, sizeof twin, "%s/%.*s.mid", DIR_PATH, (int)base, e.file);
-    SD.remove(twin);
+    _fs->remove(twin);
   }
   scan();
   return ok;
@@ -129,36 +201,26 @@ void Store::uniqueName(char* out, size_t len) {
   snprintf(out, len, "TAKE%lu", (unsigned long)(millis() % 100000UL));
 }
 
-int Store::listPanels(char names[][24], int maxNames) {
+int Store::listDir(const char* path, const char* ext, char names[][24], int maxNames) {
   int n = 0;
-  if (!_mounted) return 0;
-  File dir = SD.open("/panels");
-  if (!dir) return 0;
+  if (!_fs) return 0;
+  File dir = _fs->open(path, "r");
+  if (!dir || !dir.isDirectory()) return 0;
   for (File f = dir.openNextFile(); f && n < maxNames; f = dir.openNextFile()) {
     const char* nm = f.name();
-    if (f.isDirectory() || nm[0] == '.' || strlen(nm) >= 24 || !endsWithNoCase(nm, ".map")) continue;
+    if (f.isDirectory() || nm[0] == '.' || strlen(nm) >= 24 || !endsWithNoCase(nm, ext)) continue;
     strcpy(names[n++], nm);
   }
   return n;
 }
 
-int Store::listMaps(char names[][24], int maxNames) {
-  int n = 0;
-  if (!_mounted) return 0;
-  File dir = SD.open("/maps");
-  if (!dir) return 0;
-  for (File f = dir.openNextFile(); f && n < maxNames; f = dir.openNextFile()) {
-    const char* nm = f.name();
-    if (f.isDirectory() || nm[0] == '.' || strlen(nm) >= 24 || !endsWithNoCase(nm, ".json")) continue;
-    strcpy(names[n++], nm);
-  }
-  return n;
-}
+int Store::listPanels(char names[][24], int maxNames) { return listDir("/panels", ".map", names, maxNames); }
+int Store::listMaps(char names[][24], int maxNames)   { return listDir("/maps", ".json", names, maxNames); }
 
 bool Store::readText(const char* path, char* buf, size_t cap, size_t& n) {
   n = 0;
-  if (!_mounted) return false;
-  File f = SD.open(path, FILE_READ);
+  if (!_fs) return false;
+  File f = _fs->open(path, "r");
   if (!f) return false;
   int c;
   while (n < cap - 1 && (c = f.read()) >= 0) buf[n++] = (char)c;
@@ -167,15 +229,24 @@ bool Store::readText(const char* path, char* buf, size_t cap, size_t& n) {
 }
 
 bool Store::writeText(const char* path, const char* text) {
-  if (!_mounted) return false;
-  if (!strncmp(path, "/maps/", 6) && !SD.exists("/maps")) SD.mkdir("/maps");
-  SD.remove(path);
-  File f = SD.open(path, "w");
-  if (!f) return false;
+  if (!canWrite()) return false;
+  mkParent(*_fs, path);
+  _fs->remove(path);
+  File f = _fs->open(path, "w");
+  if (!f) { snprintf(_err, sizeof _err, "cannot write %s", diskName()); return false; }
   size_t len = strlen(text);
   bool ok = f.write((const uint8_t*)text, len) == len;
   f.close();
+  if (!ok) snprintf(_err, sizeof _err, "%s full?", diskName());
+  if (_disk == Disk::Flash) flashStat();
   return ok;
+}
+
+bool Store::removeText(const char* path) {
+  if (!canWrite()) return false;
+  if (!_fs->remove(path)) { snprintf(_err, sizeof _err, "cannot delete (%s)", diskName()); return false; }
+  if (_disk == Disk::Flash) flashStat();
+  return true;
 }
 
 } // namespace Anim

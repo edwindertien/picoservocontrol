@@ -1,0 +1,144 @@
+# Behringer X-Touch Compact, STANDARD mode, Layer A (factory preset).  PARTLY TESTED.
+# Numbers are from Behringer's Quick Start Guide.  The X-Touch Mini did not follow its document, so check with the MIDI monitor.
+# ochan = the 'Global Channel' stored in the panel (X-Touch Editor).  2 = confirmed on a real unit (ring test).
+#   Rings / LEDs / motors dead?  Type 'fb off', then 'midi out B0 1A 1B', 'midi out B1 1B 1B' ... 'midi out BF 29 1B': ring n lights = channel n.
+# USB ID 1397:00b2, encoders CC 10-25 and fader touch CC 101-109 were read from a real unit.
+# Button LED = the button's own note on channel 1 (second number of ochan), 1 = on; checked on a real unit.  Ring value = CC 26..41, 1..13.
+# Motor faders follow the arm (and the gain) until you touch them; only a touched fader (CC 101-109 on) moves a servo.
+# The upper 8 encoders do not move servos: rings show channels 1-8, turning (CC 10-17) is free for a mapping graph.
+panel,X-Touch Compact
+kind,midi
+usb,1397,00b2
+chan,0
+ochan,2,1
+# After power-up layer A sends only 0 / 127 from the faders until the layer has been switched once: go to layer B and back to A.
+init,pc,1,0
+init,pc,0,0
+# faders = channels 1-8, master fader = servo gain
+in,cc,1,val,1
+in,cc,2,val,2
+in,cc,3,val,3
+in,cc,4,val,4
+in,cc,5,val,5
+in,cc,6,val,6
+in,cc,7,val,7
+in,cc,8,val,8
+in,cc,9,gain
+motor,1,101,1
+motor,2,102,2
+motor,3,103,3
+motor,4,104,4
+motor,5,105,5
+motor,6,106,6
+motor,7,107,7
+motor,8,108,8
+motor,9,109,gain
+# encoders 9-16 (right) = channels 9-16
+in,cc,18,rel,9,abs,32
+in,cc,19,rel,10,abs,32
+in,cc,20,rel,11,abs,32
+in,cc,21,rel,12,abs,32
+in,cc,22,rel,13,abs,32
+in,cc,23,rel,14,abs,32
+in,cc,24,rel,15,abs,32
+in,cc,25,rel,16,abs,32
+# encoder push: 1-8 = solo 1-8, 9-16 = arm 9-16
+in,note,0,solo,1
+in,note,1,solo,2
+in,note,2,solo,3
+in,note,3,solo,4
+in,note,4,solo,5
+in,note,5,solo,6
+in,note,6,solo,7
+in,note,7,solo,8
+in,note,8,arm,9
+in,note,9,arm,10
+in,note,10,arm,11
+in,note,11,arm,12
+in,note,12,arm,13
+in,note,13,arm,14
+in,note,14,arm,15
+in,note,15,arm,16
+# button row 1 = mute 1-8
+in,note,16,mute,1
+in,note,17,mute,2
+in,note,18,mute,3
+in,note,19,mute,4
+in,note,20,mute,5
+in,note,21,mute,6
+in,note,22,mute,7
+in,note,23,mute,8
+# button row 2 = solo 1-8
+in,note,24,solo,1
+in,note,25,solo,2
+in,note,26,solo,3
+in,note,27,solo,4
+in,note,28,solo,5
+in,note,29,solo,6
+in,note,30,solo,7
+in,note,31,solo,8
+# button row 3 (32-39): free, one per channel
+# buttons under the faders = arm 1-8 ; under the master fader = servo torque on / off
+in,note,40,arm,1
+in,note,41,arm,2
+in,note,42,arm,3
+in,note,43,arm,4
+in,note,44,arm,5
+in,note,45,arm,6
+in,note,46,arm,7
+in,note,47,arm,8
+in,note,48,torque
+# transport
+in,note,49,stepb
+in,note,50,stepf
+in,note,51,loop
+in,note,52,rectoggle
+in,note,53,stop
+in,note,54,playtoggle
+# feedback: rings
+out,cc,26,pos,1,1,13
+out,cc,27,pos,2,1,13
+out,cc,28,pos,3,1,13
+out,cc,29,pos,4,1,13
+out,cc,30,pos,5,1,13
+out,cc,31,pos,6,1,13
+out,cc,32,pos,7,1,13
+out,cc,33,pos,8,1,13
+out,cc,34,pos,9,1,13
+out,cc,35,pos,10,1,13
+out,cc,36,pos,11,1,13
+out,cc,37,pos,12,1,13
+out,cc,38,pos,13,1,13
+out,cc,39,pos,14,1,13
+out,cc,40,pos,15,1,13
+out,cc,41,pos,16,1,13
+# feedback: button LEDs
+out,note,16,mute,1,0,1
+out,note,17,mute,2,0,1
+out,note,18,mute,3,0,1
+out,note,19,mute,4,0,1
+out,note,20,mute,5,0,1
+out,note,21,mute,6,0,1
+out,note,22,mute,7,0,1
+out,note,23,mute,8,0,1
+out,note,24,solo,1,0,1
+out,note,25,solo,2,0,1
+out,note,26,solo,3,0,1
+out,note,27,solo,4,0,1
+out,note,28,solo,5,0,1
+out,note,29,solo,6,0,1
+out,note,30,solo,7,0,1
+out,note,31,solo,8,0,1
+out,note,40,arm,1,0,1
+out,note,41,arm,2,0,1
+out,note,42,arm,3,0,1
+out,note,43,arm,4,0,1
+out,note,44,arm,5,0,1
+out,note,45,arm,6,0,1
+out,note,46,arm,7,0,1
+out,note,47,arm,8,0,1
+out,note,48,torque,-,0,1
+out,note,51,loop,-,0,1
+out,note,52,rec,-,0,1
+out,note,53,stop,-,0,1
+out,note,54,play,-,0,1
