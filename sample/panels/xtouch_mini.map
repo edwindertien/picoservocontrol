@@ -34,7 +34,7 @@ in,note,14,arm,7
 in,cc,8,rel,8,abs,32
 in,note,7,solo,8
 in,note,15,arm,8
-in,cc,9,gain                 # fader = master gain (servo torque limit), always active
+in,cc,9,gain                 # fader = master gain (P gain of the servos), always active
 in,note,16,home              # button 9
 in,note,17,teach             # button 10  hand-guided teaching on/off
 in,note,18,stepb             # button 11  step back

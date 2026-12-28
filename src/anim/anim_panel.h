@@ -19,15 +19,22 @@
 //              rate  arg=ch          axis = velocity (stick/SpaceMouse); opts: <units per second>, inv, uni
 //              knob  arg=ch          value = per-channel offset
 //              arm|mute|solo arg=ch  toggle on press
+//              amp|freq|phase arg=ch   sine generator of the channel (anim_pattern.h); its 'val' control is then the offset
+//              hold  arg=ch          toggle: the channel stands still; also starts a generator again that Home or torque off has stopped
 //              opt 'tog' (any button action; use '-' as arg when it has none): the panel's button latches by itself
 //                    (127 on one press, 0 on the next), so every message counts as a press
 //              armall                arm / disarm every channel that has a target
 //              play playtoggle stop rec rectoggle loop home teach stepf stepb
+//              rewind takeprev takenext   playhead to the start of the take (the arm follows) / open the previous or next take
+//              stepf / stepb take an optional length in ms: stepf,-,40 (default 100)
+//              smooth                switch (level): servo speed matched to the movement while on
 //              stophome              stop; pressed again on a stopped station = home (for a panel without a home button)
 //              torque                servo torque on / off (toggle): off releases every bus-servo joint, armed or not, and stops playback
-//              jog   (relative)      jog wheel moves the playhead; opts: abs|bin|sign|twos, <ms per tick>
+//              jog   (relative)      jog wheel moves the playhead; opts: abs|bin|sign|twos|speed, <ms per tick>, inv
+//                                    speed = one CC per direction, value 1..63 = ticks (64 and up is a button on the same CC: ignored)
 //              scrub (absolute)      fader = playhead position over the take
-//              gain  (absolute)      master fader = servo gain / torque limit; works in every state (stop, play, rec, teach)
+//              gain  (absolute)      master fader = P gain of the servos; works in every state (stop, play, rec, teach)
+//              gainstep (button)     master gain up / down per press: <permille, may be negative>, <lowest value>; '-' as arg
 //
 //   motor,<cc>,<touch cc>,<ch|gain>  motor fader: follows the channel (or the gain) while nobody touches it.  Its CC only counts while
 //                    <touch cc> is on (>= 64), so the motor's own movement can never drive a servo.
@@ -36,7 +43,7 @@
 //
 //   ochan,<1..16>[,<note ch>]   channel used for out/init/motor messages (default: chan, else 1); notes (button LEDs) can have their own
 //   out,<cc|note>,<num>,<what>[,<arg>[,<lo>[,<hi>]]]  feedback (LEDs, encoder rings, motor faders)
-//     what   : pos(ch) arm(ch) mute(ch) solo(ch) play stop rec loop teach torque gain home (= moving to the start position)   (use '-' as arg when not needed)
+//     what   : pos(ch) arm(ch) mute(ch) solo(ch) play stop rec loop teach torque gain home (= moving to the start position) hold(ch)   (use '-' as arg when not needed)
 //     value sent = <hi> when on / <lo> when off;  for 'pos' and 'gain' lo..hi spans the whole range
 //
 // '#' starts a comment.  Unknown lines are counted in errors() and ignored.
@@ -49,14 +56,15 @@ namespace Anim {
 
 enum class Src : uint8_t { Cc, Note, Pb, Axis, Btn };
 enum class Act : uint8_t { None, Val, Rel, Rate, Knob, Arm, Mute, Solo, ArmAll, Play, PlayToggle, Stop, Rec, RecToggle,
-                           Loop, Home, Teach, StepF, StepB, Jog, Scrub, Gain, Limp, Torque, StopHome };
-enum class RelMode : uint8_t { Abs, Bin, Sign, Twos };
-enum class What : uint8_t { Pos, Arm, Mute, Solo, Play, Stop, Rec, Loop, Teach, Torque, Gain, Home };
+                           Loop, Home, Teach, StepF, StepB, Jog, Scrub, Gain, Limp, Torque, StopHome, Smooth, GainStep, Rewind, TakePrev, TakeNext,
+                           Amp, Freq, Phase, Hold };
+enum class RelMode : uint8_t { Abs, Bin, Sign, Twos, Speed };
+enum class What : uint8_t { Pos, Arm, Mute, Solo, Play, Stop, Rec, Loop, Teach, Torque, Gain, Home, Hold };
 
 constexpr int MAX_MOTOR = 10;
 struct PanelState {
   uint16_t val[CH] = {0};
-  bool arm[CH] = {false}, mute[CH] = {false}, solo[CH] = {false};
+  bool arm[CH] = {false}, mute[CH] = {false}, solo[CH] = {false}, hold[CH] = {false};
   bool playing = false, recording = false, loop = false, teach = false, torque = true, homing = false;
   uint16_t gain = 1000;                             // permille
   int16_t  motor[MAX_MOTOR] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1};   // 0..4095 = position for motor fader i instead of its channel (-1 = follow the channel)
@@ -65,15 +73,18 @@ struct PanelState {
 struct PanelHost {
   virtual ~PanelHost() {}
   virtual void setValue(int ch, int v12) = 0;
-  virtual void nudge(int ch, int delta12) = 0;
+  virtual void nudge(int ch, int delta12, int max12 = VMAX) = 0;   // max12: an upward move ends there
   virtual void setKnob(int ch, int v7) = 0;
-  virtual void toggle(Act what, int ch) = 0;        // Arm | Mute | Solo
+  virtual void toggle(Act what, int ch) = 0;        // Arm | Mute | Solo | Hold
   virtual void armAll() = 0;
-  virtual void transport(Act a) = 0;                // Play PlayToggle Stop Rec RecToggle Loop Home Teach Torque StopHome
+  virtual void transport(Act a) = 0;                // Play PlayToggle Stop Rec RecToggle Loop Home Teach Torque StopHome Rewind TakePrev TakeNext
   virtual void step(int dir) = 0;
   virtual void jog(int ms) = 0;
   virtual void scrub(int v12) = 0;
-  virtual void gain(int permille) = 0;              // master gain 0..1000 (servo torque limit), always live
+  virtual void gain(int permille) = 0;              // master gain 0..1000 (P gain of the servos), always live
+  virtual void gainStep(int d, int floor) {}        // change the master gain by d permille; a step down ends at 'floor'
+  virtual void pattern(Act what, int ch, int v7) {}   // Amp | Freq | Phase of the channel's generator, 0..127
+  virtual void smooth(bool on) {}                   // smoothing switch
   virtual void limp(bool on) {}                     // power-off switch: all servo joints limp while on (same state as Teach)
 };
 
@@ -108,7 +119,8 @@ public:
   bool passes(uint8_t status, uint8_t d1, uint8_t d2);   // tracks fader touch; false = value of an untouched motor fader: ignore it
   void onAxis(int idx, int16_t v);
   void onButton(int idx, bool pressed, PanelHost& h);
-  void tick(uint32_t dtMs, PanelHost& h);             // integrates 'rate' axes
+  void release();                                     // device unplugged: a held stick or button must not keep a joint moving
+  void tick(uint32_t dtMs, PanelHost& h);             // integrates 'rate' axes and buttons
 
   // --- output ---
   int  initCount() const { return _nInit; }
@@ -120,7 +132,7 @@ public:
   uint8_t motorCh(int i) const { return _motor[i].ch; }  // 1-based channel, 0 = gain
 
 private:
-  struct InRule { Src src; uint8_t act; uint8_t arg; uint8_t rm; bool inv, uni, tog; uint16_t num; int16_t p1; int16_t last; float acc; };
+  struct InRule { Src src; uint8_t act; uint8_t arg; uint8_t rm; bool inv, uni, tog, expo; uint16_t num; int16_t p1, hi; int16_t last; float acc, vel; };
   struct OutRule { bool isNote; uint8_t what; uint8_t arg; uint8_t lo, hi; uint16_t num; int16_t sent; };
   struct Init { uint8_t type; uint8_t num, val; };
   struct Motor { uint8_t cc, touchCc, ch; bool touched; int16_t sent; bool noTouch; uint8_t hold, echo; };   // ch 0 = gain; hold / echo count feedback periods (40 ms)

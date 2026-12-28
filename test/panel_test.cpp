@@ -1,5 +1,6 @@
-// g++ -std=c++17 -I../src/anim panel_test.cpp ../src/anim/anim_panel.cpp ../src/anim/anim_profiles.cpp -o panel_test && ./panel_test
+// g++ -std=c++17 -I../src/anim panel_test.cpp ../src/anim/anim_panel.cpp ../src/anim/anim_profiles.cpp ../src/anim/anim_map.cpp -o panel_test && ./panel_test
 #include "anim_panel.h"
+#include "anim_map.h"
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -12,7 +13,8 @@ struct Mock : PanelHost {
   std::vector<std::string> log;
   void add(const char* f, int a = 0, int b = 0) { char s[64]; snprintf(s, sizeof s, "%s %d %d", f, a, b); log.push_back(s); }
   void setValue(int ch, int v) override { add("val", ch, v); }
-  void nudge(int ch, int d) override { add("nudge", ch, d); }
+  int lastMax = 0;
+  void nudge(int ch, int d, int max) override { lastMax = max; add("nudge", ch, d); }
   void setKnob(int ch, int v) override { add("knob", ch, v); }
   void toggle(Act w, int ch) override { add("toggle", (int)w, ch); }
   void armAll() override { add("armall"); }
@@ -21,6 +23,8 @@ struct Mock : PanelHost {
   void jog(int ms) override { add("jog", ms); }
   void scrub(int v) override { add("scrub", v); }
   void gain(int v) override { add("gain", v); }
+  void gainStep(int d, int f) override { add("gainstep", d, f); }
+  void smooth(bool on) override { add("smooth", on); }
   void limp(bool on) override { add("limp", on); }
   bool is(size_t i, const char* s) { return i < log.size() && log[i] == s; }
 };
@@ -40,15 +44,18 @@ int main() {
     printf("%-28s in=%3d out=%3d errors=%d %s\n", q.name(), q.inCount(), q.outCount(), q.errors(), q.isHid() ? "HID" : "MIDI");
     CHECK(ok); CHECK(q.errors() == 0);
   }
-  // ---- nanoKONTROL2 ----
-  load(p, "Korg nanoKONTROL2");
-  CHECK(p.matches(0x0944, 0x0117));
-  p.onMidi(0xB0, 0, 127, h);      CHECK(h.is(0, "val 0 4095"));
-  p.onMidi(0xB0, 66, 127, h);     CHECK(h.is(1, "toggle 5 2"));          // Act::Arm == 5
-  p.onMidi(0xB0, 66, 0, h);       CHECK(h.log.size() == 2);              // release ignored
-  p.onMidi(0xB0, 41, 127, h);     CHECK(h.is(2, "tr 9 0"));                // Act::Play == 9
-  p.onMidi(0xB0, 19, 64, h);      CHECK(h.is(3, "knob 3 64"));
-  p.onMidi(0xB3, 44, 127, h);     CHECK(h.is(4, "step 1 0"));              // any MIDI channel
+  // ---- nanoKONTROL2: same functions as the nanoKONTROL Studio ----
+  load(p, "Korg nanoKONTROL2"); CHECK(p.matches(0x0944, 0x0117) && !p.isHid());
+  { auto send = [&](int cc, int v) { h.log.clear(); p.onMidi(0xB3, cc, v, h); }; char s[32];              // any MIDI channel
+    for (int i = 0; i < 8; ++i) {
+      send(i, 127); snprintf(s, sizeof s, i == 7 ? "gain 1000 0" : "val %d 4095", i); CHECK(h.log.size() == 1 && h.is(0, s));
+      send(16 + i, 127); snprintf(s, sizeof s, "val %d 4095", i + 8); CHECK(h.log.size() == 1 && h.is(0, s));
+      const int cc[3] = {32 + i, 48 + i, 64 + i}; const Act a[3] = {Act::Solo, Act::Mute, Act::Arm};
+      for (int k = 0; k < 3; ++k) { send(cc[k], 127); snprintf(s, sizeof s, "toggle %d %d", (int)a[k], i); CHECK(h.log.size() == 1 && h.is(0, s)); send(cc[k], 0); CHECK(h.log.empty()); } }
+    const int tb[7] = {41, 42, 45, 46, 60, 58, 59}; const Act ta[7] = {Act::PlayToggle, Act::StopHome, Act::RecToggle, Act::Loop, Act::Torque, Act::TakePrev, Act::TakeNext};
+    for (int i = 0; i < 7; ++i) { send(tb[i], 127); snprintf(s, sizeof s, "tr %d 0", (int)ta[i]); CHECK(h.log.size() == 1 && h.is(0, s)); send(tb[i], 0); CHECK(h.log.empty()); }
+    send(7, 0); CHECK(h.is(0, "gain 300 0")); send(61, 127); CHECK(h.is(0, "gainstep -100 300")); send(62, 127); CHECK(h.is(0, "gainstep 100 0"));
+    send(43, 127); CHECK(h.is(0, "step -1 0")); send(44, 127); CHECK(h.is(0, "step 1 0")); h.log.clear(); }
   // ---- X-Touch Mini ----
   h.log.clear(); load(p, "X-Touch Mini");
   p.onMidi(0xB0, 1, 64, h);       CHECK(h.log.empty());                  // first value only synchronises
@@ -151,7 +158,8 @@ int main() {
     q.passes(0xB0, 81, 30); q.resync(); { Tx t; q.feedback(s, sendFn, &t, false); CHECK(cc(t, 81) == 0); }
     for (int v = 0; v < 128; ++v) { PanelState u; u.gain = (uint16_t)(v * 1000 / 127); Tx t; q.feedback(u, sendFn, &t, true); CHECK(cc(t, 8) == v); } }   // the gain ring stays where the encoder was turned
   // ---- sample/panels/*.map of the new panels = the built-in text (run from the project folder) ----
-  { const char* f[][2] = {{"sample/panels/xtouch_compact.map", "X-Touch Compact"}, {"sample/panels/bcf2000.map", "BCF2000"}};
+  { const char* f[][2] = {{"sample/panels/xtouch_compact.map", "X-Touch Compact"}, {"sample/panels/bcf2000.map", "BCF2000"},
+      {"sample/panels/literadio4.map", "LiteRadio 4"}, {"sample/panels/literadio4_speed.map", "LiteRadio 4 speed"}, {"sample/panels/f310.map", "Logitech F310 gamepad"}, {"sample/panels/nkstudio.map", "Korg nanoKONTROL Studio"}, {"sample/panels/nanokontrol2.map", "Korg nanoKONTROL2"}, {"sample/panels/f310_speed.map", "Logitech F310 speed"}, {"sample/panels/wiimote.map", "Wiimote + Nunchuk"}};
     for (auto& x : f) { FILE* fp = fopen(x[0], "rb"); if (!fp) { printf("skipped %s\n", x[0]); continue; }
       std::string t; int c; while ((c = fgetc(fp)) != EOF) t += (char)c; fclose(fp);
       bool same = false; for (int i = 0; i < BUILTIN_PROFILE_COUNT; ++i) if (!strcmp(BUILTIN_PROFILES[i].name, x[1])) same = t == BUILTIN_PROFILES[i].text;
@@ -159,25 +167,101 @@ int main() {
   // ---- channel filter + broken lines ----
   { Panel q; q.parse("chan,3\nin,cc,1,val,1\nbogus line\nin,cc,2,val,99\nin,xx,1,val,1\n", 100); Mock m;
     CHECK(q.errors() == 3); q.onMidi(0xB0, 1, 127, m); CHECK(m.log.empty()); q.onMidi(0xB2, 1, 127, m); CHECK(m.log.size() == 1); }
-  // ---- F310 gamepad ----
+  // ---- F310 gamepad, position profile: the graph moves the arm, the panel handles gain and transport ----
   h.log.clear(); load(p, "Logitech F310 gamepad");
-  CHECK(p.matches(0x046d, 0xc21d) && p.matches(0x046d, 0xc216) && p.isHid());
-  p.onAxis(4, -32767); p.onAxis(5, -32767);                              // triggers at rest
-  p.onAxis(0, 32767); p.tick(100, h);                                    // full deflection for 100 ms at 1500 units/s
-  CHECK(h.is(0, "nudge 0 150"));
+  CHECK(!p.matches(0x046d, 0xc21d) && p.matches(0x046d, 0xc216) && p.isHid() && p.errors() == 0 && !strcmp(p.mapName(), "f310-arm"));
+  for (int a = 0; a < 4; ++a) p.onAxis(a, 32767);
+  p.onButton(5, true, h); p.tick(100, h); CHECK(h.log.empty());          // sticks and RB (beak) belong to the graph
+  { auto press = [&](int b) { h.log.clear(); p.onButton(b, true, h); p.onButton(b, false, h); CHECK(h.log.size() == 1); };
+    auto tr = [&](Act a) { char s[16]; snprintf(s, sizeof s, "tr %d 0", (int)a); return h.is(0, s); };
+    press(2); CHECK(tr(Act::RecToggle)); press(0); CHECK(tr(Act::Stop)); press(3); CHECK(tr(Act::Home)); press(1); CHECK(tr(Act::PlayToggle));   // red, blue, yellow, green
+    press(8); CHECK(tr(Act::Loop)); press(9); CHECK(tr(Act::Torque));
+    press(12); CHECK(h.is(0, "gainstep 100 0")); press(14); CHECK(h.is(0, "gainstep -100 300")); }
+  // ... and its graph: same joints and directions as literadio4-arm
+  { static MapGraph g; const char* js = nullptr; for (int i = 0; i < BUILTIN_MAP_COUNT; ++i) if (!strcmp(BUILTIN_MAPS[i].name, "f310-arm")) js = BUILTIN_MAPS[i].text;
+    char err[64] = "no graph"; CHECK(js && g.load(js, strlen(js), err, sizeof err)); if (err[0]) printf("%s\n", err);
+    auto pose = [&](int lx, int ly, int rx, int ry, bool rb, std::vector<int> want) {
+      const int ax[4] = {lx, ly, rx, ry}; for (int a = 0; a < 4; ++a) g.feedControl(MapGraph::AXIS, 0, a, (ax[a] + 32767) / 65534.0f);
+      g.feedControl(MapGraph::BTN, 0, 5, rb); for (int i = 0; i < 300; ++i) g.step(false);
+      for (int c = 0; c < 6; ++c) { int d = g.ticks(c) - want[c]; if (d < -20 || d > 20) { printf("ch %d: %d, want %d\n", c + 1, g.ticks(c), want[c]); CHECK(false); } } };
+    for (int i = 0; i < 300; ++i) g.step(false);
+    { const int start[6] = {2048, 0, 4095, 2048, 2048, 0}; for (int c = 0; c < 6; ++c) { int d = g.ticks(c) - start[c]; CHECK(d > -20 && d < 20); } }   // gamepad has not reported yet: start pose
+    pose(0, 0, 0, 0, false, {2048, 0, 4095, 2048, 2048, 0});               // released = start pose
+    pose(0, -256, 0, -256, false, {2048, 0, 4095, 2030, 2048, 0});         // sticks rest at 0x7F: still collapsed
+    pose(0, 32512, 0, 0, false, {2048, 0, 2048, 2048, 2048, 0});           // left stick down (byte 255): only the elbow, half way
+    pose(0, -32768, 0, 0, true, {2048, 4095, 0, 2048, 2048, 2048});        // up: stretched out; RB: beak open
+    pose(32512, 0, 32512, -32768, false, {4095, 0, 4095, 0, 4079, 0});  // pan, roll, head up
+    // compared with the radio: same stick positions, same pan, wrist, roll and gripper (its vertical axes run the other way); the left vertical differs on purpose
+    static MapGraph r; const char* lj = nullptr; for (int i = 0; i < BUILTIN_MAP_COUNT; ++i) if (!strcmp(BUILTIN_MAPS[i].name, "literadio4-arm")) lj = BUILTIN_MAPS[i].text;
+    CHECK(lj && r.load(lj, strlen(lj), err, sizeof err));
+    const float P[4][4] = {{.5f, .5f, .5f, .5f}, {.3f, .8f, .6f, .2f}, {.7f, .1f, .2f, .9f}, {.4f, 1, 1, 0}};   // left x, left up, right x, right up
+    for (auto& q : P) {
+      g.feedControl(MapGraph::BTN, 0, 5, 0); r.feedControl(MapGraph::AXIS, 0, 4, 0); r.feedControl(MapGraph::AXIS, 0, 7, 0);
+      g.feedControl(MapGraph::AXIS, 0, 0, q[0]); g.feedControl(MapGraph::AXIS, 0, 1, 1 - q[1]); g.feedControl(MapGraph::AXIS, 0, 2, q[2]); g.feedControl(MapGraph::AXIS, 0, 3, 1 - q[3]);
+      r.feedControl(MapGraph::AXIS, 0, 3, q[0]); r.feedControl(MapGraph::AXIS, 0, 2, q[1]); r.feedControl(MapGraph::AXIS, 0, 0, q[2]); r.feedControl(MapGraph::AXIS, 0, 1, q[3]);
+      for (int i = 0; i < 300; ++i) { g.step(false); r.step(false); }
+      for (int c : {0, 3, 4, 5}) { int d = g.ticks(c) - r.ticks(c); CHECK(d > -5 && d < 5); } } }
+  // ---- Wiimote: profile and graph (reports -> axes / buttons are in wii_test.cpp) ----
+  h.log.clear(); load(p, "Wiimote + Nunchuk");
+  CHECK(p.matches(0x057e, 0x0306) && p.isHid() && p.errors() == 0 && !strcmp(p.mapName(), "wiimote-arm"));
+  for (int a = 0; a < 6; ++a) p.onAxis(a, 32767);
+  for (int b : {2, 3, 13, 14}) p.onButton(b, true, h);
+  p.tick(100, h); CHECK(h.log.empty());                                  // stick, tilt, A and B belong to the graph; C and Z are free
+  { const int b[7] = {1, 0, 7, 10, 8, 9, 11}; const Act a[7] = {Act::RecToggle, Act::Stop, Act::Home, Act::PlayToggle, Act::TakePrev, Act::TakeNext, Act::Loop};
+    for (int i = 0; i < 7; ++i) { h.log.clear(); p.onButton(b[i], true, h); p.onButton(b[i], false, h); char s[16]; snprintf(s, sizeof s, "tr %d 0", (int)a[i]); CHECK(h.log.size() == 1 && h.is(0, s)); }
+    h.log.clear(); p.onButton(12, true, h); CHECK(h.is(0, "gainstep 100 0")); h.log.clear(); p.onButton(4, true, h); CHECK(h.is(0, "gainstep -100 300")); }
+  { static MapGraph g; const char* js = nullptr; for (int i = 0; i < BUILTIN_MAP_COUNT; ++i) if (!strcmp(BUILTIN_MAPS[i].name, "wiimote-arm")) js = BUILTIN_MAPS[i].text;
+    char err[64] = "no graph"; CHECK(js && g.load(js, strlen(js), err, sizeof err)); if (err[0]) printf("%s\n", err);
+    auto pose = [&](std::vector<int> ax, bool a, bool b, std::vector<int> want) {
+      for (int k = 0; k < 4; ++k) g.feedControl(MapGraph::AXIS, 0, k, (ax[k] + 32767) / 65534.0f);
+      g.feedControl(MapGraph::BTN, 0, 3, a); g.feedControl(MapGraph::BTN, 0, 2, b); for (int i = 0; i < 300; ++i) g.step(false);
+      for (int c = 0; c < 6; ++c) { int d = g.ticks(c) - want[c]; if (d < -20 || d > 20) { printf("wii ch %d: %d, want %d\n", c + 1, g.ticks(c), want[c]); CHECK(false); } } };
+    pose({0, 0, 32767, 32767}, false, false, {2048, 0, 4095, 2048, 2048, 0});      // tilted without B: start pose
+    pose({0, -32767, 0, 0}, true, false, {2048, 4095, 0, 2048, 2048, 2048});       // stick up: stretched out; A: beak open
+    pose({0, 32767, 0, 0}, false, false, {2048, 0, 2048, 2048, 2048, 0});          // stick down: elbow half way
+    pose({32767, 0, 32767, -32767}, false, true, {4095, 0, 4095, 4095, 1024, 0});  // pan right; B held: roll and head follow
+    { int w = g.ticks(3), r = g.ticks(4);
+      g.feedControl(MapGraph::BTN, 0, 2, 0); for (int a : {2, 3}) g.feedControl(MapGraph::AXIS, 0, a, .5f);
+      for (int i = 0; i < 100; ++i) { g.step(false); CHECK(g.ticks(3) == w && g.ticks(4) == r); }      // B released: not one step further
+      g.feedControl(MapGraph::BTN, 0, 2, 1); int big = 0; for (int i = 0; i < 100; ++i) { int o = g.ticks(4); g.step(false); int d = abs(g.ticks(4) - o); if (d > big) big = d; }
+      CHECK(big < 300 && abs(g.ticks(4) - 2048) < 20); }                                              // B again: glides to the tilt, no jump
+    pose({0, 0, 32767, -32767}, false, true, {2048, 0, 4095, 4095, 1024, 0});
+    g.resetHolds(); pose({0, 0, 32767, -32767}, false, false, {2048, 0, 4095, 2048, 2048, 0}); }      // Home: back to the start value
+  // ---- nanoKONTROL Studio: CC numbers of the user's unit ----
+  h.log.clear(); load(p, "Korg nanoKONTROL Studio"); CHECK(p.matches(0x0944, 0x0134) && !p.isHid());
+  { auto send = [&](int cc, int v) { h.log.clear(); p.onMidi(0xB0, cc, v, h); }; char s[32];
+    for (int i = 0; i < 8; ++i) {
+      send(i, 127); snprintf(s, sizeof s, i == 7 ? "gain 1000 0" : "val %d 4095", i); CHECK(h.log.size() == 1 && h.is(0, s));
+      send(16 + i, 127); snprintf(s, sizeof s, "val %d 4095", i + 8); CHECK(h.log.size() == 1 && h.is(0, s));
+      const int cc[4] = {32 + i, 64 + i, 80 + i, 48 + i}; const Act a[4] = {Act::Solo, Act::Arm, Act::Arm, Act::Mute};
+      for (int k = 0; k < (i == 7 ? 3 : 4); ++k) { send(cc[k], 127); snprintf(s, sizeof s, "toggle %d %d", (int)a[k], k == 2 ? i + 8 : i); CHECK(h.log.size() == 1 && h.is(0, s)); send(cc[k], 0); CHECK(h.log.empty()); } }
+    const int tb[8] = {41, 42, 45, 46, 47, 55, 58, 59}; const Act ta[8] = {Act::PlayToggle, Act::StopHome, Act::RecToggle, Act::Loop, Act::Rewind, Act::Torque, Act::TakePrev, Act::TakeNext};
+    for (int i = 0; i < 8; ++i) { send(tb[i], 127); snprintf(s, sizeof s, "tr %d 0", (int)ta[i]); CHECK(h.log.size() == 1 && h.is(0, s)); send(tb[i], 0); CHECK(h.log.empty()); }
+    send(7, 0); CHECK(h.is(0, "gain 300 0"));                              // fader 8 = gain, same lowest value as the marker keys
+    send(56, 127); CHECK(h.is(0, "gainstep -100 300")); send(57, 127); CHECK(h.is(0, "gainstep 100 0"));
+    send(44, 1); CHECK(h.log.size() == 1 && h.is(0, "jog 40 0")); send(44, 10); CHECK(h.log.size() == 1 && h.is(0, "jog 400 0"));   // wheel: slow, fast
+    send(43, 1); CHECK(h.log.size() == 1 && h.is(0, "jog -40 0")); send(43, 10); CHECK(h.log.size() == 1 && h.is(0, "jog -400 0"));
+    send(44, 127); CHECK(h.log.size() == 1 && h.is(0, "step 1 0")); send(43, 127); CHECK(h.log.size() == 1 && h.is(0, "step -1 0")); send(43, 0); CHECK(h.log.empty()); }   // << >> on the same CCs
+  // ---- F310, speed profile (picked by hand) ----
+  h.log.clear(); load(p, "Logitech F310 speed"); CHECK(!p.matches(0x046d, 0xc216) && p.isHid() && p.mapName()[0] == 0);
+  for (int a = 0; a < 4; ++a) p.onAxis(a, 0);
+  p.tick(100, h); CHECK(h.log.empty());                                  // sticks centred
+  p.onAxis(0, 32767); p.tick(100, h); CHECK(h.is(0, "nudge 0 180"));      // full deflection for 100 ms at 1800 units/s
   h.log.clear(); p.onAxis(0, 2000); p.tick(100, h); CHECK(h.log.empty());   // inside the dead-zone
-  p.onAxis(1, 32767); p.tick(100, h); CHECK(h.is(0, "nudge 1 -150"));        // inverted axis
-  h.log.clear(); p.onAxis(1, 0); p.onAxis(5, -32767); p.tick(100, h); CHECK(h.log.empty());   // sticks centred, trigger at rest = no motion
-  p.onAxis(5, 32767); p.tick(100, h); CHECK(h.is(0, "nudge 4 120"));
-  h.log.clear(); p.onButton(1, true, h); CHECK(h.is(0, "tr 10 0")); p.onButton(1, false, h); CHECK(h.log.size() == 1);
-  // ---- BetaFPV, speed profile: absolute axes ----
-  h.log.clear(); load(p, "BetaFPV speed");
+  p.onAxis(0, 17883); p.tick(100, h); CHECK(h.is(0, "nudge 0 44") || h.is(0, "nudge 0 45"));   // half way = a quarter of the speed
+  h.log.clear(); p.onAxis(0, 0); p.onAxis(1, -32767); p.tick(100, h); CHECK(h.is(0, "nudge 1 180") && h.is(1, "nudge 2 -180"));   // stick up = reach out: lift and elbow opposite
+  h.log.clear(); p.onAxis(1, 0); p.onButton(12, true, h); p.tick(200, h); CHECK(h.is(0, "nudge 1 -160") && h.is(1, "nudge 2 -160")); p.onButton(12, false, h); p.tick(200, h); h.log.clear(); p.tick(100, h); CHECK(h.log.empty());
+  p.onButton(6, true, h); p.tick(200, h); CHECK(h.is(0, "nudge 5 500") && h.lastMax == 2048);      // LT opens, not further than 2048
+  h.log.clear(); p.onAxis(0, 32767); p.release(); p.tick(100, h); CHECK(h.log.empty());            // unplugged with stick and button held
+  p.onButton(1, true, h); CHECK(h.is(0, "tr 10 0")); p.onButton(1, false, h); CHECK(h.log.size() == 1);
+  // ---- LiteRadio 4, speed profile: absolute axes ----
+  h.log.clear(); load(p, "LiteRadio 4 speed");
   p.onAxis(4, 0); p.tick(20, h); CHECK(h.is(0, "val 4 2047"));
   p.tick(20, h); CHECK(h.log.size() == 1);                                // unchanged -> no repeat
   p.onAxis(4, 32767); p.tick(20, h); CHECK(h.is(1, "val 4 4095"));
-  // ---- BetaFPV, position profile: the graph moves the arm, the panel only handles the switches ----
-  h.log.clear(); load(p, "BetaFPV radio joystick");
-  CHECK(!strcmp(p.mapName(), "betafpv-arm")); CHECK(p.matches(0x0483, 0x572b));
+  // ---- LiteRadio 4, position profile: the graph moves the arm, the panel only handles the switches ----
+  h.log.clear(); load(p, "LiteRadio 4");
+  CHECK(!strcmp(p.mapName(), "literadio4-arm")); CHECK(p.matches(0x0483, 0x572b));
   p.onAxis(6, -32767); p.tick(20, h); CHECK(h.is(0, "limp 0 0"));          // SA (axis 6) down = normal
   p.onAxis(6, 0);      p.tick(20, h); CHECK(h.is(1, "limp 0 0"));          // 3-way positions below the top = still normal
   p.onAxis(6, 32767);  p.tick(20, h); CHECK(h.is(2, "limp 1 0"));          // SA up = joints limp
@@ -185,6 +269,7 @@ int main() {
   p.onAxis(5, 0);      p.tick(20, h); CHECK(h.is(4, "gain 650 0"));
   p.onAxis(5, 32767);  p.tick(20, h); CHECK(h.is(5, "gain 1000 0"));
   p.onAxis(0, 32767); p.onAxis(4, 32767); p.tick(20, h); CHECK(h.log.size() == 6);   // sticks and SC (axis 4, gripper) belong to the graph, not the panel
+  p.onAxis(7, -32767); p.tick(20, h); CHECK(h.is(6, "smooth 0 0")); p.onAxis(7, 32767); p.tick(20, h); CHECK(h.is(7, "smooth 1 0"));   // SD
   load(p, "SpaceMouse IK"); CHECK(!strcmp(p.mapName(), "spacemouse-ik")); load(p, "Korg nanoKONTROL2"); CHECK(p.mapName()[0] == 0);
   printf(fails ? "\n%d FAILURES\n" : "\nALL OK\n", fails);
   return fails != 0;

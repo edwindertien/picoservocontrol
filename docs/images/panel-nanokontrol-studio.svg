@@ -1,0 +1,256 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 720" width="1120" height="720" role="img" aria-label="Korg nanoKONTROL Studio, assignable mode">
+<rect width="1120" height="720" rx="10" fill="#f8fafc"/>
+<text x="560" y="30" font-family="Helvetica, Arial, sans-serif" font-size="17" fill="#0f172a" text-anchor="middle" font-weight="bold">Korg nanoKONTROL Studio, assignable mode</text>
+<rect x="20" y="48" width="1080" height="560" rx="14" fill="#e2e8f0" stroke="#64748b" stroke-width="2"/>
+<rect x="419" y="66" width="66" height="28" rx="5" fill="#ffedd5" stroke="#c2410c" stroke-width="1.6"/>
+<text x="452" y="84" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">mute 1</text>
+<text x="452" y="107" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle">CC 48</text>
+<text x="410" y="85" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#475569" text-anchor="end">Mute</text>
+<rect x="419" y="118" width="66" height="28" rx="5" fill="#fef3c7" stroke="#b45309" stroke-width="1.6"/>
+<text x="452" y="136" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">solo 1</text>
+<text x="452" y="159" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle">CC 32</text>
+<text x="410" y="137" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#475569" text-anchor="end">Solo</text>
+<rect x="419" y="170" width="66" height="28" rx="5" fill="#fee2e2" stroke="#b91c1c" stroke-width="1.6"/>
+<text x="452" y="188" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">arm 1</text>
+<text x="452" y="211" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle">CC 64</text>
+<text x="410" y="189" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#475569" text-anchor="end">Rec</text>
+<rect x="419" y="222" width="66" height="28" rx="5" fill="#fee2e2" stroke="#b91c1c" stroke-width="1.6"/>
+<text x="452" y="240" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">arm 9</text>
+<text x="452" y="263" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle">CC 80</text>
+<text x="410" y="241" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#475569" text-anchor="end">Select</text>
+<circle cx="452" cy="312" r="30" fill="none" stroke="#1d4ed8" stroke-width="3" stroke-dasharray="2 4.6"/>
+<circle cx="452" cy="312" r="25" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.8"/>
+<text x="452" y="316" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">ch 9</text>
+<text x="452" y="357" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle">CC 16</text>
+<text x="452" y="390" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#475569" text-anchor="middle">fader 1</text>
+<line x1="452" y1="398" x2="452" y2="568" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+<rect x="427" y="472.8" width="50" height="34" rx="6" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.8"/>
+<text x="452" y="493.8" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">ch 1</text>
+<text x="452" y="585" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle">CC 0</text>
+<rect x="503" y="66" width="66" height="28" rx="5" fill="#ffedd5" stroke="#c2410c" stroke-width="1.6"/>
+<text x="536" y="84" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">mute 2</text>
+<text x="536" y="107" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle">CC 49</text>
+<rect x="503" y="118" width="66" height="28" rx="5" fill="#fef3c7" stroke="#b45309" stroke-width="1.6"/>
+<text x="536" y="136" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">solo 2</text>
+<text x="536" y="159" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle">CC 33</text>
+<rect x="503" y="170" width="66" height="28" rx="5" fill="#fee2e2" stroke="#b91c1c" stroke-width="1.6"/>
+<text x="536" y="188" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">arm 2</text>
+<text x="536" y="211" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle">CC 65</text>
+<rect x="503" y="222" width="66" height="28" rx="5" fill="#fee2e2" stroke="#b91c1c" stroke-width="1.6"/>
+<text x="536" y="240" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">arm 10</text>
+<text x="536" y="263" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle">CC 81</text>
+<circle cx="536" cy="312" r="30" fill="none" stroke="#1d4ed8" stroke-width="3" stroke-dasharray="2 4.6"/>
+<circle cx="536" cy="312" r="25" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.8"/>
+<text x="536" y="316" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">ch 10</text>
+<text x="536" y="357" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle">CC 17</text>
+<text x="536" y="390" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#475569" text-anchor="middle">fader 2</text>
+<line x1="536" y1="398" x2="536" y2="568" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+<rect x="511" y="472.8" width="50" height="34" rx="6" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.8"/>
+<text x="536" y="493.8" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">ch 2</text>
+<text x="536" y="585" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle">CC 1</text>
+<rect x="587" y="66" width="66" height="28" rx="5" fill="#ffedd5" stroke="#c2410c" stroke-width="1.6"/>
+<text x="620" y="84" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">mute 3</text>
+<text x="620" y="107" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle">CC 50</text>
+<rect x="587" y="118" width="66" height="28" rx="5" fill="#fef3c7" stroke="#b45309" stroke-width="1.6"/>
+<text x="620" y="136" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">solo 3</text>
+<text x="620" y="159" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle">CC 34</text>
+<rect x="587" y="170" width="66" height="28" rx="5" fill="#fee2e2" stroke="#b91c1c" stroke-width="1.6"/>
+<text x="620" y="188" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">arm 3</text>
+<text x="620" y="211" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle">CC 66</text>
+<rect x="587" y="222" width="66" height="28" rx="5" fill="#fee2e2" stroke="#b91c1c" stroke-width="1.6"/>
+<text x="620" y="240" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">arm 11</text>
+<text x="620" y="263" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle">CC 82</text>
+<circle cx="620" cy="312" r="30" fill="none" stroke="#1d4ed8" stroke-width="3" stroke-dasharray="2 4.6"/>
+<circle cx="620" cy="312" r="25" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.8"/>
+<text x="620" y="316" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">ch 11</text>
+<text x="620" y="357" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle">CC 18</text>
+<text x="620" y="390" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#475569" text-anchor="middle">fader 3</text>
+<line x1="620" y1="398" x2="620" y2="568" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+<rect x="595" y="472.8" width="50" height="34" rx="6" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.8"/>
+<text x="620" y="493.8" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">ch 3</text>
+<text x="620" y="585" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle">CC 2</text>
+<rect x="671" y="66" width="66" height="28" rx="5" fill="#ffedd5" stroke="#c2410c" stroke-width="1.6"/>
+<text x="704" y="84" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">mute 4</text>
+<text x="704" y="107" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle">CC 51</text>
+<rect x="671" y="118" width="66" height="28" rx="5" fill="#fef3c7" stroke="#b45309" stroke-width="1.6"/>
+<text x="704" y="136" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">solo 4</text>
+<text x="704" y="159" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle">CC 35</text>
+<rect x="671" y="170" width="66" height="28" rx="5" fill="#fee2e2" stroke="#b91c1c" stroke-width="1.6"/>
+<text x="704" y="188" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">arm 4</text>
+<text x="704" y="211" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle">CC 67</text>
+<rect x="671" y="222" width="66" height="28" rx="5" fill="#fee2e2" stroke="#b91c1c" stroke-width="1.6"/>
+<text x="704" y="240" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">arm 12</text>
+<text x="704" y="263" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle">CC 83</text>
+<circle cx="704" cy="312" r="30" fill="none" stroke="#1d4ed8" stroke-width="3" stroke-dasharray="2 4.6"/>
+<circle cx="704" cy="312" r="25" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.8"/>
+<text x="704" y="316" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">ch 12</text>
+<text x="704" y="357" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle">CC 19</text>
+<text x="704" y="390" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#475569" text-anchor="middle">fader 4</text>
+<line x1="704" y1="398" x2="704" y2="568" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+<rect x="679" y="472.8" width="50" height="34" rx="6" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.8"/>
+<text x="704" y="493.8" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">ch 4</text>
+<text x="704" y="585" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle">CC 3</text>
+<rect x="755" y="66" width="66" height="28" rx="5" fill="#ffedd5" stroke="#c2410c" stroke-width="1.6"/>
+<text x="788" y="84" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">mute 5</text>
+<text x="788" y="107" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle">CC 52</text>
+<rect x="755" y="118" width="66" height="28" rx="5" fill="#fef3c7" stroke="#b45309" stroke-width="1.6"/>
+<text x="788" y="136" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">solo 5</text>
+<text x="788" y="159" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle">CC 36</text>
+<rect x="755" y="170" width="66" height="28" rx="5" fill="#fee2e2" stroke="#b91c1c" stroke-width="1.6"/>
+<text x="788" y="188" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">arm 5</text>
+<text x="788" y="211" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle">CC 68</text>
+<rect x="755" y="222" width="66" height="28" rx="5" fill="#fee2e2" stroke="#b91c1c" stroke-width="1.6"/>
+<text x="788" y="240" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">arm 13</text>
+<text x="788" y="263" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle">CC 84</text>
+<circle cx="788" cy="312" r="30" fill="none" stroke="#1d4ed8" stroke-width="3" stroke-dasharray="2 4.6"/>
+<circle cx="788" cy="312" r="25" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.8"/>
+<text x="788" y="316" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">ch 13</text>
+<text x="788" y="357" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle">CC 20</text>
+<text x="788" y="390" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#475569" text-anchor="middle">fader 5</text>
+<line x1="788" y1="398" x2="788" y2="568" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+<rect x="763" y="472.8" width="50" height="34" rx="6" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.8"/>
+<text x="788" y="493.8" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">ch 5</text>
+<text x="788" y="585" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle">CC 4</text>
+<rect x="839" y="66" width="66" height="28" rx="5" fill="#ffedd5" stroke="#c2410c" stroke-width="1.6"/>
+<text x="872" y="84" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">mute 6</text>
+<text x="872" y="107" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle">CC 53</text>
+<rect x="839" y="118" width="66" height="28" rx="5" fill="#fef3c7" stroke="#b45309" stroke-width="1.6"/>
+<text x="872" y="136" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">solo 6</text>
+<text x="872" y="159" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle">CC 37</text>
+<rect x="839" y="170" width="66" height="28" rx="5" fill="#fee2e2" stroke="#b91c1c" stroke-width="1.6"/>
+<text x="872" y="188" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">arm 6</text>
+<text x="872" y="211" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle">CC 69</text>
+<rect x="839" y="222" width="66" height="28" rx="5" fill="#fee2e2" stroke="#b91c1c" stroke-width="1.6"/>
+<text x="872" y="240" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">arm 14</text>
+<text x="872" y="263" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle">CC 85</text>
+<circle cx="872" cy="312" r="30" fill="none" stroke="#1d4ed8" stroke-width="3" stroke-dasharray="2 4.6"/>
+<circle cx="872" cy="312" r="25" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.8"/>
+<text x="872" y="316" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">ch 14</text>
+<text x="872" y="357" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle">CC 21</text>
+<text x="872" y="390" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#475569" text-anchor="middle">fader 6</text>
+<line x1="872" y1="398" x2="872" y2="568" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+<rect x="847" y="472.8" width="50" height="34" rx="6" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.8"/>
+<text x="872" y="493.8" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">ch 6</text>
+<text x="872" y="585" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle">CC 5</text>
+<rect x="923" y="66" width="66" height="28" rx="5" fill="#ffedd5" stroke="#c2410c" stroke-width="1.6"/>
+<text x="956" y="84" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">mute 7</text>
+<text x="956" y="107" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle">CC 54</text>
+<rect x="923" y="118" width="66" height="28" rx="5" fill="#fef3c7" stroke="#b45309" stroke-width="1.6"/>
+<text x="956" y="136" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">solo 7</text>
+<text x="956" y="159" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle">CC 38</text>
+<rect x="923" y="170" width="66" height="28" rx="5" fill="#fee2e2" stroke="#b91c1c" stroke-width="1.6"/>
+<text x="956" y="188" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">arm 7</text>
+<text x="956" y="211" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle">CC 70</text>
+<rect x="923" y="222" width="66" height="28" rx="5" fill="#fee2e2" stroke="#b91c1c" stroke-width="1.6"/>
+<text x="956" y="240" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">arm 15</text>
+<text x="956" y="263" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle">CC 86</text>
+<circle cx="956" cy="312" r="30" fill="none" stroke="#1d4ed8" stroke-width="3" stroke-dasharray="2 4.6"/>
+<circle cx="956" cy="312" r="25" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.8"/>
+<text x="956" y="316" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">ch 15</text>
+<text x="956" y="357" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle">CC 22</text>
+<text x="956" y="390" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#475569" text-anchor="middle">fader 7</text>
+<line x1="956" y1="398" x2="956" y2="568" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+<rect x="931" y="472.8" width="50" height="34" rx="6" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.8"/>
+<text x="956" y="493.8" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">ch 7</text>
+<text x="956" y="585" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle">CC 6</text>
+<rect x="1007" y="66" width="66" height="28" rx="5" fill="#fce7f3" stroke="#be185d" stroke-width="1.6"/>
+<text x="1040" y="84" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">Torque</text>
+<text x="1040" y="107" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle">CC 55</text>
+<rect x="1007" y="118" width="66" height="28" rx="5" fill="#fef3c7" stroke="#b45309" stroke-width="1.6"/>
+<text x="1040" y="136" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">solo 8</text>
+<text x="1040" y="159" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle">CC 39</text>
+<rect x="1007" y="170" width="66" height="28" rx="5" fill="#fee2e2" stroke="#b91c1c" stroke-width="1.6"/>
+<text x="1040" y="188" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">arm 8</text>
+<text x="1040" y="211" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle">CC 71</text>
+<rect x="1007" y="222" width="66" height="28" rx="5" fill="#fee2e2" stroke="#b91c1c" stroke-width="1.6"/>
+<text x="1040" y="240" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">arm 16</text>
+<text x="1040" y="263" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle">CC 87</text>
+<circle cx="1040" cy="312" r="30" fill="none" stroke="#1d4ed8" stroke-width="3" stroke-dasharray="2 4.6"/>
+<circle cx="1040" cy="312" r="25" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.8"/>
+<text x="1040" y="316" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">ch 16</text>
+<text x="1040" y="357" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle">CC 23</text>
+<text x="1040" y="390" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#475569" text-anchor="middle">fader 8</text>
+<line x1="1040" y1="398" x2="1040" y2="568" stroke="#334155" stroke-width="4" stroke-linecap="round"/>
+<rect x="1015" y="472.8" width="50" height="34" rx="6" fill="#ede9fe" stroke="#6d28d9" stroke-width="1.8"/>
+<text x="1040" y="493.8" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">Gain</text>
+<text x="1040" y="585" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle">CC 7</text>
+<rect x="43" y="90" width="66" height="28" rx="5" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.6" stroke-dasharray="4 3"/>
+<text x="76" y="108" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#475569" text-anchor="middle">Scene</text>
+<circle cx="146" cy="104" r="4" fill="none" stroke="#475569"/>
+<circle cx="188" cy="104" r="4" fill="none" stroke="#475569"/>
+<circle cx="230" cy="104" r="4" fill="none" stroke="#475569"/>
+<circle cx="272" cy="104" r="4" fill="none" stroke="#475569"/>
+<circle cx="314" cy="104" r="4" fill="none" stroke="#475569"/>
+<text x="76" y="145" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#475569" text-anchor="middle">Cycle</text>
+<rect x="43" y="150" width="66" height="28" rx="5" fill="#dcfce7" stroke="#15803d" stroke-width="1.6"/>
+<text x="76" y="168" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">Loop</text>
+<text x="76" y="191" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle">CC 46</text>
+<text x="156" y="145" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#475569" text-anchor="middle">Marker Set</text>
+<rect x="123" y="150" width="66" height="28" rx="5" fill="#fce7f3" stroke="#be185d" stroke-width="1.6"/>
+<text x="156" y="168" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">Torque</text>
+<text x="156" y="191" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle">CC 55</text>
+<text x="236" y="145" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#475569" text-anchor="middle">Marker &lt;</text>
+<rect x="203" y="150" width="66" height="28" rx="5" fill="#ede9fe" stroke="#6d28d9" stroke-width="1.6"/>
+<text x="236" y="168" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">Gain -</text>
+<text x="236" y="191" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle">CC 56</text>
+<text x="316" y="145" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#475569" text-anchor="middle">Marker &gt;</text>
+<rect x="283" y="150" width="66" height="28" rx="5" fill="#ede9fe" stroke="#6d28d9" stroke-width="1.6"/>
+<text x="316" y="168" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">Gain +</text>
+<text x="316" y="191" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle">CC 57</text>
+<text x="76" y="209" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#475569" text-anchor="middle">&lt;&lt;</text>
+<rect x="43" y="214" width="66" height="28" rx="5" fill="#dcfce7" stroke="#15803d" stroke-width="1.6"/>
+<text x="76" y="232" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">Step &lt;</text>
+<text x="76" y="255" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle">CC 43</text>
+<text x="156" y="209" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#475569" text-anchor="middle">&gt;&gt;</text>
+<rect x="123" y="214" width="66" height="28" rx="5" fill="#dcfce7" stroke="#15803d" stroke-width="1.6"/>
+<text x="156" y="232" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">Step &gt;</text>
+<text x="156" y="255" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle">CC 44</text>
+<text x="236" y="209" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#475569" text-anchor="middle">Track &lt;</text>
+<rect x="203" y="214" width="66" height="28" rx="5" fill="#dcfce7" stroke="#15803d" stroke-width="1.6"/>
+<text x="236" y="232" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">Take &lt;</text>
+<text x="236" y="255" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle">CC 58</text>
+<text x="316" y="209" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#475569" text-anchor="middle">Track &gt;</text>
+<rect x="283" y="214" width="66" height="28" rx="5" fill="#dcfce7" stroke="#15803d" stroke-width="1.6"/>
+<text x="316" y="232" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">Take &gt;</text>
+<text x="316" y="255" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle">CC 59</text>
+<text x="76" y="273" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#475569" text-anchor="middle">|&lt;</text>
+<rect x="43" y="278" width="66" height="42" rx="5" fill="#dcfce7" stroke="#15803d" stroke-width="1.6"/>
+<text x="76" y="303" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">Start</text>
+<text x="76" y="333" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle">CC 47</text>
+<text x="156" y="273" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#475569" text-anchor="middle">stop</text>
+<rect x="123" y="278" width="66" height="42" rx="5" fill="#dcfce7" stroke="#15803d" stroke-width="1.6"/>
+<text x="156" y="303" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">Stop/Home</text>
+<text x="156" y="333" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle">CC 42</text>
+<text x="236" y="273" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#475569" text-anchor="middle">play</text>
+<rect x="203" y="278" width="66" height="42" rx="5" fill="#dcfce7" stroke="#15803d" stroke-width="1.6"/>
+<text x="236" y="303" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">Play</text>
+<text x="236" y="333" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle">CC 41</text>
+<text x="316" y="273" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#475569" text-anchor="middle">record</text>
+<rect x="283" y="278" width="66" height="42" rx="5" fill="#dcfce7" stroke="#15803d" stroke-width="1.6"/>
+<text x="316" y="303" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">Rec</text>
+<text x="316" y="333" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle">CC 45</text>
+<circle cx="196" cy="470" r="88" fill="#cbd5e1" stroke="#64748b" stroke-width="2"/>
+<circle cx="196" cy="470" r="70" fill="#dcfce7" stroke="#15803d" stroke-width="1.8"/>
+<text x="196" y="462" font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#0f172a" text-anchor="middle" font-weight="bold">Scrub</text>
+<text x="196" y="480" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#0f172a" text-anchor="middle">through the take</text>
+<text x="196" y="580" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle">jog wheel: CC 43 back, CC 44 forward</text>
+<rect x="19" y="625" width="18" height="14" rx="3" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.4"/>
+<text x="44" y="636" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="start">moves a channel (servo)</text>
+<rect x="203" y="625" width="18" height="14" rx="3" fill="#ede9fe" stroke="#6d28d9" stroke-width="1.4"/>
+<text x="228" y="636" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="start">servo gain</text>
+<rect x="309" y="625" width="18" height="14" rx="3" fill="#fce7f3" stroke="#be185d" stroke-width="1.4"/>
+<text x="334" y="636" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="start">servo torque on / off</text>
+<rect x="481" y="625" width="18" height="14" rx="3" fill="#fee2e2" stroke="#b91c1c" stroke-width="1.4"/>
+<text x="506" y="636" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="start">arm for recording</text>
+<rect x="629" y="625" width="18" height="14" rx="3" fill="#fef3c7" stroke="#b45309" stroke-width="1.4"/>
+<text x="654" y="636" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="start">solo</text>
+<rect x="699" y="625" width="18" height="14" rx="3" fill="#ffedd5" stroke="#c2410c" stroke-width="1.4"/>
+<text x="724" y="636" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="start">mute</text>
+<rect x="769" y="625" width="18" height="14" rx="3" fill="#dcfce7" stroke="#15803d" stroke-width="1.4"/>
+<text x="794" y="636" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="start">transport</text>
+<rect x="869" y="625" width="18" height="14" rx="3" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.4" stroke-dasharray="4 3"/>
+<text x="894" y="636" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="start">free / used by the panel itself</text>
+<text x="560" y="664" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#334155" text-anchor="middle">Start = first pose of the take. Stop, pressed again when stopped, moves the arm slowly to its start position. Torque off releases every joint: hold the arm.</text>
+<text x="560" y="682" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#334155" text-anchor="middle">Mute 8 sends the same number as Marker Set (CC 55), so it switches the torque too. Fader 8 and the Marker &lt; &gt; keys both set the gain, 30 to 100 %.</text>
+<text x="560" y="700" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#334155" text-anchor="middle">The jog wheel sends its speed as value (1 slow ... 10 fast); &lt;&lt; and &gt;&gt; send 127 on the same numbers.</text>
+</svg>

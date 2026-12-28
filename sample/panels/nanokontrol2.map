@@ -1,84 +1,92 @@
-# Korg nanoKONTROL2 - LED mode must be 'External' (KORG KONTROL Editor) for the feedback lines to work.
-# Map taken from the Arduino-Mega animation station firmware.
+# Korg nanoKONTROL2, factory CC numbers.  Same layout as the nanoKONTROL Studio (which also has a jog wheel, |< and SELECT).
+# Set in the KORG KONTROL Editor: Control Mode 'CC', LED Mode 'External' (the LEDs then follow the station).
 panel,Korg nanoKONTROL2
 kind,midi
 usb,0944,0117
 chan,0
+# faders 1-7 = channels 1-7, fader 8 = servo gain 30 .. 100 % (the SO-ARM has 6 joints; 'in,cc,7,val,8' makes it channel 8), knobs = channels 9-16
 in,cc,0,val,1
-in,cc,16,knob,1
-in,cc,32,solo,1
-in,cc,48,mute,1
-in,cc,64,arm,1
 in,cc,1,val,2
-in,cc,17,knob,2
-in,cc,33,solo,2
-in,cc,49,mute,2
-in,cc,65,arm,2
 in,cc,2,val,3
-in,cc,18,knob,3
-in,cc,34,solo,3
-in,cc,50,mute,3
-in,cc,66,arm,3
 in,cc,3,val,4
-in,cc,19,knob,4
-in,cc,35,solo,4
-in,cc,51,mute,4
-in,cc,67,arm,4
 in,cc,4,val,5
-in,cc,20,knob,5
-in,cc,36,solo,5
-in,cc,52,mute,5
-in,cc,68,arm,5
 in,cc,5,val,6
-in,cc,21,knob,6
-in,cc,37,solo,6
-in,cc,53,mute,6
-in,cc,69,arm,6
 in,cc,6,val,7
-in,cc,22,knob,7
+in,cc,7,gain,0,300
+in,cc,16,val,9
+in,cc,17,val,10
+in,cc,18,val,11
+in,cc,19,val,12
+in,cc,20,val,13
+in,cc,21,val,14
+in,cc,22,val,15
+in,cc,23,val,16
+# S, M, R = solo, mute, arm 1-8
+in,cc,32,solo,1
+in,cc,33,solo,2
+in,cc,34,solo,3
+in,cc,35,solo,4
+in,cc,36,solo,5
+in,cc,37,solo,6
 in,cc,38,solo,7
-in,cc,54,mute,7
-in,cc,70,arm,7
-in,cc,7,val,8
-in,cc,23,knob,8
 in,cc,39,solo,8
+in,cc,48,mute,1
+in,cc,49,mute,2
+in,cc,50,mute,3
+in,cc,51,mute,4
+in,cc,52,mute,5
+in,cc,53,mute,6
+in,cc,54,mute,7
 in,cc,55,mute,8
+in,cc,64,arm,1
+in,cc,65,arm,2
+in,cc,66,arm,3
+in,cc,67,arm,4
+in,cc,68,arm,5
+in,cc,69,arm,6
+in,cc,70,arm,7
 in,cc,71,arm,8
-in,cc,41,play
-in,cc,42,stop
+# transport: STOP = stop, again = home (slow move to the start position), CYCLE = loop, << >> = 100 ms through the take
+in,cc,41,playtoggle
+in,cc,42,stophome
+in,cc,45,rectoggle
+in,cc,46,loop
 in,cc,43,stepb
 in,cc,44,stepf
-in,cc,45,rec
-in,cc,46,loop
-in,cc,58,home      # TRACK <
-in,cc,59,armall    # TRACK >
-in,cc,60,teach     # SET (hand-guided teaching on/off)
+# marker SET = servo torque off / on (hold the arm!), marker < > = gain - / + 10 %
+in,cc,60,torque
+in,cc,61,gainstep,-,-100,300
+in,cc,62,gainstep,-,100
+# TRACK < > = previous / next take
+in,cc,58,takeprev
+in,cc,59,takenext
+# feedback: button LEDs
 out,cc,32,solo,1,0,127
-out,cc,48,mute,1,0,127
-out,cc,64,arm,1,0,127
 out,cc,33,solo,2,0,127
-out,cc,49,mute,2,0,127
-out,cc,65,arm,2,0,127
 out,cc,34,solo,3,0,127
-out,cc,50,mute,3,0,127
-out,cc,66,arm,3,0,127
 out,cc,35,solo,4,0,127
-out,cc,51,mute,4,0,127
-out,cc,67,arm,4,0,127
 out,cc,36,solo,5,0,127
-out,cc,52,mute,5,0,127
-out,cc,68,arm,5,0,127
 out,cc,37,solo,6,0,127
-out,cc,53,mute,6,0,127
-out,cc,69,arm,6,0,127
 out,cc,38,solo,7,0,127
-out,cc,54,mute,7,0,127
-out,cc,70,arm,7,0,127
 out,cc,39,solo,8,0,127
+out,cc,48,mute,1,0,127
+out,cc,49,mute,2,0,127
+out,cc,50,mute,3,0,127
+out,cc,51,mute,4,0,127
+out,cc,52,mute,5,0,127
+out,cc,53,mute,6,0,127
+out,cc,54,mute,7,0,127
 out,cc,55,mute,8,0,127
+out,cc,64,arm,1,0,127
+out,cc,65,arm,2,0,127
+out,cc,66,arm,3,0,127
+out,cc,67,arm,4,0,127
+out,cc,68,arm,5,0,127
+out,cc,69,arm,6,0,127
+out,cc,70,arm,7,0,127
 out,cc,71,arm,8,0,127
 out,cc,41,play,-,0,127
 out,cc,42,stop,-,0,127
 out,cc,45,rec,-,0,127
 out,cc,46,loop,-,0,127
-out,cc,60,teach,-,0,127
+out,cc,60,torque,-,0,127

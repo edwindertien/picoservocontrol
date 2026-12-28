@@ -8,6 +8,7 @@
 //  * arm[]    : channel is armed for recording
 //  * mute[]   : channel does not play back its recording (live drives it instead)
 //  * solo[]   : if any solo is set, only soloed channels play back
+//  * hold[]   : the output of the channel stands still, whatever the inputs or the recording do
 //  * knob[]   : per-channel offset added to the live value
 //
 //  * cursor   : playhead while stopped. play() starts there, record() punches in there,
@@ -51,6 +52,7 @@ public:
 
   // --- inputs ---
   void setLive(int ch, uint16_t v, uint32_t now);
+  void setHold(int ch, bool on);                // on: stop where the output is now, live[] follows it
   void setKnob(int ch, uint8_t v7);             // 0..127, 64 = no offset
 
   // --- mixing, call every output frame (20..50 Hz) ---
@@ -58,7 +60,7 @@ public:
 
   uint16_t out[CH];
   uint16_t live[CH];
-  bool arm[CH], mute[CH], solo[CH];
+  bool arm[CH], mute[CH], solo[CH], hold[CH];
   int16_t knob[CH];
 
 private:

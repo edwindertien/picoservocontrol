@@ -7,7 +7,7 @@ static constexpr uint16_t MID = 2048;
 
 Engine::Engine() {
   _take.ev = _store;
-  for (int c = 0; c < CH; ++c) { live[c] = MID; out[c] = MID; arm[c] = mute[c] = solo[c] = false; knob[c] = 0; _val[c] = MID; _have[c] = false; _hasData[c] = false; _drv[c] = false; _lastRec[c] = -1; }
+  for (int c = 0; c < CH; ++c) { live[c] = MID; out[c] = MID; arm[c] = mute[c] = solo[c] = hold[c] = false; knob[c] = 0; _val[c] = MID; _have[c] = false; _hasData[c] = false; _drv[c] = false; _lastRec[c] = -1; }
 }
 
 void Engine::newTake(const char* name) {
@@ -119,6 +119,12 @@ void Engine::setLive(int ch, uint16_t v, uint32_t now) {
   }
 }
 
+void Engine::setHold(int ch, bool on) {
+  if (ch < 0 || ch >= CH || hold[ch] == on) return;
+  hold[ch] = on;
+  if (on) { int v = (int)out[ch] - knob[ch]; live[ch] = (uint16_t)(v < 0 ? 0 : v > VMAX ? VMAX : v); }
+}
+
 void Engine::setKnob(int ch, uint8_t v7) { if (ch >= 0 && ch < CH) knob[ch] = (int16_t)(((int)(v7 > 127 ? 127 : v7) - 64) * 32); }
 
 void Engine::tick(uint32_t now) {
@@ -138,6 +144,7 @@ void Engine::tick(uint32_t now) {
   }
   bool sol = anySolo();
   for (int c = 0; c < CH; ++c) {
+    if (hold[c]) { _drv[c] = false; continue; }
     int v = (int)live[c] + knob[c];
     bool armedLive = arm[c] && (_state == State::Rec || _state == State::Stop);   // armed channel follows the live input
     bool recorded = follow && _have[c] && !armedLive && !mute[c] && (!sol || solo[c]);

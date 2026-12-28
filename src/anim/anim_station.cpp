@@ -6,12 +6,18 @@ static_assert(Anim::MapGraph::MAX_CH == Anim::CH, "mapping graph outputs and sta
 #include "../drivers/oled_ui.h"
 #include "../drivers/servo_bus.h"
 #include "../drivers/usb_host_engine.h"
+#include "../drivers/wiimote.h"
 #include "anim_pca.h"
 #include <SerialPIO.h>
 
 AnimStation animStation;
 
 using namespace Anim;
+
+// HID / MIDI devices by slot: 0..3 = USB-A port, WiimoteHost::SLOT = Bluetooth
+static constexpr int DEV_SLOTS = WiimoteHost::SLOT + 1;
+uint16_t AnimStation::devVid(int s) { return s == WiimoteHost::SLOT ? (wiimote.connected() ? WiimoteHost::VID : 0) : usbHost.vid(s); }
+uint16_t AnimStation::devPid(int s) { return s == WiimoteHost::SLOT ? (wiimote.connected() ? WiimoteHost::PID : 0) : usbHost.pid(s); }
 
 namespace {
 // RC servo: animation value -> PCA9685 ticks (20 ms = 4096 ticks); 150..480 as on the Arduino-Mega station (~0.73 .. 2.34 ms).
@@ -21,8 +27,11 @@ constexpr uint32_t FEEDBACK_MS     = 40;       // 25 Hz LED / ring refresh
 constexpr uint32_t STEP_MS         = 100;      // one step forward / back
 constexpr uint16_t ST_SPEED        = 2400;     // ST3215 speed while streaming positions (steps/s)
 constexpr uint8_t  ST_ACC          = 30;
+constexpr float    ST_SPEED_MIN    = 60;       // smoothing on: slowest streaming speed (0 would mean "as fast as possible" to the servo)
 constexpr int      HOME_SPEED      = 800;      // move to the default position: animation steps/s of the joint with the longest way (0..4095), average
 constexpr int      HOME_GAIN       = 500;      // servo gain (permille) at most during the move of the Home button; afterwards, and from 0 when torque is switched on, +100 every 100 ms up to the gain setting
+constexpr uint32_t MAP_FADE_MS     = 800;      // after Home: time in which a panel graph takes the arm back when a stick is moved
+constexpr int      HOLD_AXIS       = 4000;     // stick movement (of 32767) that does so
 constexpr int      PICKUP_WINDOW   = 160;      // soft take-over: panel control must come within 4 % of the servo
 
 Pca9685   pca(Wire1, HW::PCA_ADDR);
@@ -37,7 +46,7 @@ enum { I_PLAY, I_REC, I_LOOP, I_CH, I_ARM, I_MUTE, I_SOLO, I_TEACH, I_DELETE, I_
 
 // ---------------------------------------------------------------------------
 void AnimStation::begin(bool) {
-  for (int c = 0; c < CH; ++c) { _torque[c] = -1; _pk[c] = false; _gainSent[c] = -1; _rdLo[c] = _rdHi[c] = -1; }
+  for (int c = 0; c < CH; ++c) { _torque[c] = -1; _pk[c] = false; _gainSent[c] = _pSent[c] = -1; _rdLo[c] = _rdHi[c] = -1; _stPrev[c] = -1; _stV[c] = ST_SPEED; _pcaLast[c] = 2048; }
   memset(_mon, 0, sizeof(_mon));
   pinMode(HW::PCA_OE_PIN, OUTPUT);
   digitalWrite(HW::PCA_OE_PIN, HIGH);                   // outputs off until the first frame is written
@@ -48,8 +57,7 @@ void AnimStation::begin(bool) {
   buildProfileList();
   mapAutoload();
   defaultMidiPanel();
-  writeOutputs();
-  digitalWrite(HW::PCA_OE_PIN, LOW);                    // RC servos live (all at centre)
+  writeOutputs();                                       // RC servos live (default position)
   _lastFrame = millis();
 }
 
@@ -74,7 +82,7 @@ void AnimStation::applyRobot(int idx, bool save) {
 
 void AnimStation::loadRobotCfg() {
   robotPreset(0, _robot);
-  static char buf[512]; size_t n = 0;
+  static char buf[768]; size_t n = 0;
   if (_store.readText("/anim/robot.cfg", buf, sizeof buf, n) && parseRobotCfg(buf, n, _robot)) {
     _robotIdx = robotPresetByName(_robot.name) >= 0 ? robotPresetByName(_robot.name) : 0;
   }
@@ -87,10 +95,10 @@ Anim::ChanCfg AnimStation::eff(int c) const {
   return cc;
 }
 
-void AnimStation::invalidatePickup() { for (int c = 0; c < CH; ++c) _pk[c] = hasSt(c); }
+void AnimStation::invalidatePickup() { for (int c = 0; c < CH; ++c) _pk[c] = hasSt(c) || (hasPca(c) && _pk[c]); }   // RC servos: only after Home, hold or torque on, and then until the control has reached them
 
 bool AnimStation::teachLocked(int ch) const {           // joint released for hand-guiding: panel controls must not fight the user
-  if (_torqueOff && hasSt(ch)) return true;
+  if (_torqueOff && (hasSt(ch) || hasPca(ch))) return true;
   return _teach && hasSt(ch) && _eng.arm[ch] && _eng.state() != Engine::State::Play;
 }
 
@@ -114,10 +122,14 @@ int AnimStation::stRead(int c) {
 
 void AnimStation::stSetup() {
   st3215Bus.setScsMode(false);
-  _stErr = 0; _noReply = 0; _linkAt = millis(); _homeMask = 0;
-  if (!stLink()) { for (int c = 0; c < CH; ++c) { _torque[c] = -1; _gainSent[c] = -1; } invalidatePickup(); return; }   // no arm (yet): servoFrame() tries again
+  _stErr = 0; _noReply = 0; _linkAt = millis(); _homeMask = 0; patternPause();
+  st3215Bus.waitAck(true);
+  if (!stLink()) {                                      // no arm (yet): servoFrame() tries again
+    for (int c = 0; c < CH; ++c) { _torque[c] = -1; _gainSent[c] = _pSent[c] = -1; if (hasSt(c)) _noReply = _stErr = 6; }
+    invalidatePickup(); return;
+  }
   for (int c = 0; c < CH; ++c) {                        // start from where the arm really is: no jump
-    _torque[c] = -1; _gainSent[c] = -1; _rdLo[c] = _rdHi[c] = -1;
+    _torque[c] = -1; _gainSent[c] = _pSent[c] = -1; _rdLo[c] = _rdHi[c] = -1;
     if (!hasSt(c)) continue;
     uint8_t id = _robot.ch[c].id, rid; int mn = 0, mx = 0, tl, co, mode, bi;
     if (st3215Bus.loadConfig(id, rid, mn, mx, tl, co, mode, bi) && mn >= 0 && mx <= 4095 && mx - mn >= 100) { _rdLo[c] = (int16_t)mn; _rdHi[c] = (int16_t)mx; }   // 0/0 = limits off -> full circle
@@ -134,22 +146,28 @@ void AnimStation::servoFrame(uint32_t now) {
   if (!_servoIo) return;
   if (now - _pollAt >= 300) {                           // is the arm still there?  One servo per turn
     _pollAt = now;
-    for (int k = 0; k < CH; ++k) { _pollCh = (uint8_t)((_pollCh + 1) % CH); if (hasSt(_pollCh)) { if (!teachLocked(_pollCh)) stRead(_pollCh); break; } }
+    for (int k = 0; k < CH; ++k) { _pollCh = (uint8_t)((_pollCh + 1) % CH); if (hasSt(_pollCh)) {
+      if (stSilent() || !teachLocked(_pollCh)) stRead(_pollCh);
+      if (stSilent()) break;
+      int p = st3215Bus.rawReadByte(_robot.ch[_pollCh].id, 21); if (p > 0 && p != _pSent[_pollCh]) _pSent[_pollCh] = -1;     // lost write, or a servo that lost its power: send P again
+      break; } }
   }
-  if (_noReply >= 6 && now - _linkAt >= 2000) { stSetup(); if (_stOnline && !_noReply) Serial.println(F("[servo] arm (re)connected")); }   // powered up later, or power-cycled: back at 1 Mbaud
+  if (stSilent() && now - _linkAt >= 2000) { stSetup(); if (_stOnline && !_noReply) Serial.println(F("[servo] arm (re)connected")); }   // powered up later, or power-cycled: back at 1 Mbaud
+  // Without an arm every reply that is waited for costs 6 ms: six joints would take longer than a frame, and the display would never get a turn.
+  const bool silent = stSilent(); st3215Bus.waitAck(!silent);
   if (_homeCap < 1000 && !_homeMask && !_torqueOff && now - _homeCapAt >= 100) { _homeCap += 100; _homeCapAt = now; }
   if (_homeCap > 1000) _homeCap = 1000;
-  const int g = _gain < _homeCap ? _gain : _homeCap;
+  const int lim = gainToLimit(_gain), g = lim < _homeCap ? lim : _homeCap;      // torque limit: only for soft start, Home and the last 10 % towards limp
   for (int c = 0; c < CH; ++c) {                        // 1) hand-guided joints: read where the user moved them
     if (!hasSt(c)) continue;
     uint8_t id = _robot.ch[c].id;
     bool limp = teachLocked(c);
     if (limp) {
       if (_torque[c] != 0) { st3215Bus.torqueEnable(id, false); _torque[c] = 0; }
-      int p = stRead(c);
+      int p = silent ? -1 : stRead(c);
       if (p >= 0) _eng.setLive(c, rawToVal(eff(c), p), now);
     } else if (_torque[c] != 1) {                       // joint becomes stiff again: hold the CURRENT pose first, then engage
-      int p = stRead(c);
+      int p = silent ? -1 : stRead(c);
       if (p >= 0) { st3215Bus.setPosition(id, p, ST_SPEED, ST_ACC); _eng.live[c] = rawToVal(eff(c), p); _eng.out[c] = _eng.live[c]; _pk[c] = true; }
       if (_homeCap < 1000 && st3215Bus.setTorqueLimit(id, g)) _gainSent[c] = (int16_t)g;      // soft start: the limit must be low before the torque comes
       st3215Bus.torqueEnable(id, true); _torque[c] = 1;    // also without an answer: the arm must stay usable when only the replies are missing (it then goes to the commanded value)
@@ -158,17 +176,21 @@ void AnimStation::servoFrame(uint32_t now) {
   // 2) master gain: independent of transport state, teach mode and soft take-over.  Re-sent after (re)connect;
   //    at most two servo writes per frame so a missing servo cannot stall the bus.
   for (int k = 0, sent = 0; k < CH && sent < 2; ++k) {
-    int c = (_gainRR + k) % CH;
-    if (!hasSt(c) || _gainSent[c] == g) continue;
+    int c = (_gainRR + k) % CH; if (!hasSt(c)) continue;
+    const int p = gainToP(_robot, c, _gain); const bool wantG = _gainSent[c] != g, wantP = _pSent[c] != p;
+    if (!wantG && !wantP) continue;
     ++sent; _gainRR = (uint8_t)((c + 1) % CH);
-    if (st3215Bus.setTorqueLimit(_robot.ch[c].id, g)) _gainSent[c] = (int16_t)g;
+    if (wantG) { if (st3215Bus.setTorqueLimit(_robot.ch[c].id, g)) _gainSent[c] = (int16_t)g; }
+    else if (st3215Bus.setP(_robot.ch[c].id, (uint8_t)p)) _pSent[c] = (int16_t)p;
   }
 }
 
 // Home button: all joints go to the default position and arrive together.
 void AnimStation::startHome() {
   _homeMask = 0; _homeBegun = false;
-  for (int c = 0; c < CH; ++c) if (hasSt(c) && !mapOwns(c)) _homeMask |= (uint16_t)(1u << c);
+  mapHoldStart(); patternPause();
+  for (int c = 0; c < CH; ++c) _eng.setHold(c, false);
+  for (int c = 0; c < CH; ++c) if ((hasSt(c) || hasPca(c)) && !mapOwns(c)) { _homeMask |= (uint16_t)(1u << c); _pk[c] = true; }
   if (_homeMask) { _homeCap = HOME_GAIN; invalidatePickup(); }
 }
 
@@ -194,19 +216,72 @@ void AnimStation::homeStep(uint32_t now) {
 void AnimStation::writeOutputs() {
   for (int c = 0; c < CH; ++c) {
     const ChanCfg cc = eff(c);
-    if (cc.tgt == Tgt::Pca) { if (_pcaOk) pca.setTicks(cc.id, toTicks(valToRaw(cc, _eng.out[c]))); }
-    else if (cc.tgt == Tgt::St && _servoIo && _torque[c] == 1) {
-      st3215Bus.setPosition(cc.id, valToRaw(cc, _eng.out[c]), ST_SPEED, ST_ACC);      // errors are counted by stRead(): a write reports success without an answer
+    if (cc.tgt == Tgt::Pca) {
+      if (_torqueOff) continue;
+      _pcaLast[c] = _eng.out[c];
+      if (_pcaOk) pca.setTicks(cc.id, toTicks(valToRaw(cc, _eng.out[c])));
     }
+    else if (cc.tgt == Tgt::St && _servoIo && _torque[c] == 1) {
+      // At full speed a servo finishes a small step long before the next one comes: slow moves become 50 starts and stops per second.
+      // Smoothing on: just fast enough to be still moving when the next goal arrives; the speed falls off slowly so it always gets there.
+      const int raw = valToRaw(cc, _eng.out[c]); uint16_t sp = ST_SPEED; uint8_t ac = ST_ACC;
+      if (_smooth && _smMatch && _stPrev[c] >= 0) {
+        float v = (float)abs(raw - _stPrev[c]) * (1000.0f / FRAME_MS) * (float)_smPct / 100.0f, keep = _stV[c] * 0.9f;
+        if (v < keep) v = keep;
+        _stV[c] = v < ST_SPEED_MIN ? ST_SPEED_MIN : v > ST_SPEED ? (float)ST_SPEED : v; sp = (uint16_t)_stV[c]; ac = _smAcc;
+      } else _stV[c] = ST_SPEED;
+      _stPrev[c] = (int16_t)raw;
+      st3215Bus.setPosition(cc.id, raw, sp, ac);      // errors are counted by stRead(): a write reports success without an answer
+    }
+  }
+  digitalWrite(HW::PCA_OE_PIN, _torqueOff ? HIGH : LOW);  // torque off = no pulses on any RC output; on only after the new positions are written
+}
+
+// ------------------------------------------------------------------ pattern generators
+void AnimStation::patternStep(uint32_t dtMs) {
+  _pat.step(dtMs);
+  for (int c = 0; c < CH; ++c) {
+    if (_eng.hold[c]) continue;
+    if (_robot.ch[c].tgt == Tgt::Off || teachLocked(c) || mapOwns(c)) { _pat.stop(c); continue; }
+    if ((_homeMask >> c) & 1) continue;
+    int v = _pat.value(c, _eng.live[c]);
+    if (v >= 0) _eng.setLive(c, (uint16_t)v, millis());
   }
 }
 
+void AnimStation::patternPause() { for (int c = 0; c < CH; ++c) _pat.pause(c); }
+
+void AnimStation::patternClear() { _pat.clear(); for (int c = 0; c < CH; ++c) _eng.setHold(c, false); }
+
+void AnimStation::pattern(Act what, int ch, int v7) {
+  if (ch < 0 || ch >= CH) return;
+  if (what == Act::Amp) _pat.setAmp(ch, v7); else if (what == Act::Freq) _pat.setFreq(ch, v7); else if (what == Act::Phase) _pat.setPhase(ch, v7);
+}
+
 // ------------------------------------------------------------------ mapping graph
+void AnimStation::mapHoldStart() {
+  if (!_mapOn || _mapSrc != MapSrc::Panel || !_mapPanelHid) return;
+  _mapHold = true; _mapFade = false;
+  _map.resetHolds();                                       // otherwise a held joint would leave the home position again for its old value
+  for (int i = 0; i < 8; ++i) _holdAx[i] = _hidAx[i];
+}
+
+void AnimStation::mapHoldEnd() {
+  if (!_mapHold) return;
+  _mapHold = false; _homeMask = 0;
+  _mapFade = true; _mapFadeT0 = millis();
+  for (int c = 0; c < CH; ++c) _mapFrom[c] = _eng.live[c];
+}
+
 void AnimStation::mapEarly(uint32_t now) {
   _map.step(false);
+  if (_mapHold) return;
+  float s = 1;                                             // after Home: from the start position to where the sticks point, in MAP_FADE_MS
+  if (_mapFade) { float t = (float)(now - _mapFadeT0) / (float)MAP_FADE_MS; if (t >= 1) _mapFade = false; else s = t * t * (3 - 2 * t); }
   for (int c = 0; c < CH; ++c) {
     if (!_map.used(c) || _map.isLate(c) || _robot.ch[c].tgt == Tgt::Off || teachLocked(c)) continue;
     int v = _map.ticks(c); if (v < 0) v = 0; if (v > VMAX) v = VMAX;
+    if (s < 1) v = _mapFrom[c] + (int)((float)(v - (int)_mapFrom[c]) * s);
     _eng.setLive(c, (uint16_t)v, now);
   }
 }
@@ -246,7 +321,9 @@ bool AnimStation::robotSelect(const char* name, char* msg, size_t n) {
 bool AnimStation::mapLoadText(const char* json, size_t len, const char* name, char* msg, size_t n) {
   char err[64] = "";
   if (!_map.load(json, len, err, sizeof err)) { snprintf(msg, n, "%s", err); return false; }   // a bad graph is rejected; the running one keeps running
+  _mapHold = _mapFade = false;
   _mapOn = true; _mapSrc = MapSrc::Other;                  // callers refine this: disk / wifi / serial
+  for (uint8_t i = 0; i < 8; ++i) if ((_hidAxSeen >> i) & 1) _map.feedControl(Anim::MapGraph::AXIS, 0, i, (_hidAx[i] + 32767) / 65534.0f);   // a radio only reports changes: start from where its sticks are now
   _link.remember(json, len);
   strncpy(_mapName, name, sizeof _mapName - 1); _mapName[sizeof _mapName - 1] = 0;
   snprintf(msg, n, "%d blocks, %d wires", _map.nodeCount(), _map.wireCount());
@@ -332,7 +409,7 @@ void AnimStation::diskChanged() {
   _currentFile = -1;                                     // the take in memory stays; "save" writes it to the new disk
   buildProfileList();
   defaultMidiPanel();                                    // its panel file was on the other disk
-  if (_hidProf < 0) for (int s = 0; s < 4; ++s) if (usbHost.vid(s)) autoSelect(s);
+  if (_hidProf < 0) for (int s = 0; s < DEV_SLOTS; ++s) if (devVid(s)) autoSelect(s);
   animWeb().reloadConfig();                              // a running Wi-Fi keeps its connection until "Reconnect"
 }
 
@@ -371,8 +448,8 @@ bool AnimStation::panelSave(const char* name, const char* text, size_t len, char
   buildProfileList();
   int i = -1; for (int j = 0; j < _nProf; ++j) if (_prof[j].builtin < 0 && !strcasecmp(_prof[j].file, file)) i = j;
   if (i >= 0 && (i == _midiProf || i == _hidProf)) loadProfile(i, false);                // in use: apply the edit now
-  else if (i >= 0) for (int s = 0; s < 4; ++s) {                                         // made for a device that is plugged in: switch to it
-    bool hit = false; for (int u = 0; u < _prof[i].nUsb; ++u) hit |= usbHost.vid(s) && _prof[i].vid[u] == usbHost.vid(s) && _prof[i].pid[u] == usbHost.pid(s);
+  else if (i >= 0) for (int s = 0; s < DEV_SLOTS; ++s) {                                         // made for a device that is plugged in: switch to it
+    bool hit = false; for (int u = 0; u < _prof[i].nUsb; ++u) hit |= devVid(s) && _prof[i].vid[u] == devVid(s) && _prof[i].pid[u] == devPid(s);
     if (hit) autoSelect(s);
   }
   if (bad) snprintf(msg, n, "saved %s (%s), but %d line(s) ignored, first: line %d", file, _store.diskName(), bad, badLine);
@@ -386,7 +463,7 @@ bool AnimStation::panelDelete(int i, char* msg, size_t n) {
   bool active = i == _midiProf || i == _hidProf;
   if (!_store.removeText(path)) { snprintf(msg, n, "not deleted: %s", _store.lastError()); return false; }
   buildProfileList();
-  if (active) { for (int s = 0; s < 4; ++s) if (usbHost.vid(s)) autoSelect(s); defaultMidiPanel(); }   // back to the built-in one, if there is one
+  if (active) { for (int s = 0; s < DEV_SLOTS; ++s) if (devVid(s)) autoSelect(s); defaultMidiPanel(); }   // back to the built-in one, if there is one
   snprintf(msg, n, "deleted %s (%s)", file, _store.diskName());
   return true;
 }
@@ -402,7 +479,7 @@ bool AnimStation::loadProfile(int i, bool manual) {
     ok = tmp.parse(panelBuf, len);
   }
   if (!ok) return false;
-  if (tmp.isHid()) { _ph = tmp; _hidProf = i; } else { _pm = tmp; _midiProf = i; startInit(); }
+  if (tmp.isHid()) { _ph = tmp; _hidProf = i; } else { _pm = tmp; _midiProf = i; patternClear(); startInit(); }
   _selProf = i;
   if (manual) { if (_prof[i].hid) _pinHid = i; else _pinMidi = i; }
   applyPanelMap(i);
@@ -420,9 +497,23 @@ void AnimStation::applyPanelMap(int i) {                 // a panel can bring it
   } else if (_mapOn && _mapSrc == MapSrc::Panel && _mapPanelHid == _prof[i].hid) { mapEnable(false); Serial.printf("[panel] %s: panel graph off (1:1)\n", _prof[i].name); }
 }
 
+// The Wiimote is connected on purpose (menu / console), so it takes over from the HID panel in use, also from one picked by hand
+// - unless that one has no USB id: a profile without 'usb' line may well be meant for the Wiimote.
+void AnimStation::wiimoteOn() {
+  if (_pinHid >= 0) {
+    const ProfileRef& r = _prof[_pinHid]; bool own = r.nUsb == 0;
+    for (int u = 0; u < r.nUsb; ++u) own |= r.vid[u] == WiimoteHost::VID && r.pid[u] == WiimoteHost::PID;
+    if (!own) _pinHid = -1;
+  }
+  _ph.release(); _hidAxSeen = 0; _hidBtn = 0; for (int i = 0; i < 8; ++i) _hidAx[i] = 0;
+  autoSelect(WiimoteHost::SLOT);
+  mapHoldStart();                                        // the arm stays where it is until the stick or a button of the graph is used
+}
+
 void AnimStation::autoSelect(int slot) {
-  uint16_t v = usbHost.vid(slot), p = usbHost.pid(slot);
-  char m[22]; snprintf(m, sizeof m, "USB %04X:%04X", v, p); monPush(m);
+  uint16_t v = devVid(slot), p = devPid(slot);
+  char m[22]; snprintf(m, sizeof m, "%s %04X:%04X", slot == WiimoteHost::SLOT ? "BT" : "USB", v, p); monPush(m);
+  if (v == 0x046d && p == 0xc21d) { say("F310: switch to D", 5000); Serial.println(F("[panel] F310 in XInput mode is not a HID joystick: set the switch on its back to D")); return; }
   for (int i = 0; i < _nProf; ++i)
     for (int k = 0; k < _prof[i].nUsb; ++k)
       if (_prof[i].vid[k] == v && _prof[i].pid[k] == p) {
@@ -443,6 +534,7 @@ bool AnimStation::sendTrampoline(void* ctx, const uint8_t* m, uint8_t n) {
 void AnimStation::panelFeedback(uint32_t now) {
   bool mounted = usbHost.midiMounted();
   if (mounted && !_midiWasMounted) startInit();
+  if (!mounted && _midiWasMounted) patternClear();        // unplugged: nobody could stop the motion any more
   _midiWasMounted = mounted;
   if (!mounted || _midiProf < 0) return;
   if (_initIdx < _pm.initCount()) {                      // init messages first, 250 ms apart; LEDs and rings follow when they are done
@@ -454,7 +546,7 @@ void AnimStation::panelFeedback(uint32_t now) {
   _lastFb = now; ++_fbRuns;
   if (now - _fbRefresh >= 1000) { _fbRefresh = now; _forceFb = true; }   // resend everything once a second: a message the panel missed can't leave a ring stale
   PanelState s;
-  for (int c = 0; c < CH; ++c) { s.val[c] = teachLocked(c) ? _eng.live[c] : _eng.out[c]; s.arm[c] = _eng.arm[c]; s.mute[c] = _eng.mute[c]; s.solo[c] = _eng.solo[c]; }
+  for (int c = 0; c < CH; ++c) { s.val[c] = teachLocked(c) ? _eng.live[c] : _eng.out[c]; s.arm[c] = _eng.arm[c]; s.mute[c] = _eng.mute[c]; s.solo[c] = _eng.solo[c]; s.hold[c] = _eng.hold[c] || _pat.paused(c); }
   if (_mapOn) for (int c = 0; c < CH; ++c) {            // channel without a servo: its ring shows the graph knob "cc c+1" (e.g. X-Touch 7 / 8 = IK reach / height)
     float k; if (_robot.ch[c].tgt == Tgt::Off && _map.knobValue(Anim::MapGraph::CC, (uint8_t)(c + 1), k)) s.val[c] = (uint16_t)(k * (float)VMAX + 0.5f);
   }
@@ -488,6 +580,7 @@ void AnimStation::latMark(uint32_t evtUs) {
 void AnimStation::latReset() {
   _latUsb = _latWait = _latWrite = _latTotal = _latLoop = _latPeriod = _latFbMsg = LatStat();
   for (int i = 0; i < 6; ++i) _latBin[i] = 0;
+  for (LatStat& s : _latPart) s = LatStat();
   _latPending = false; _latLastTick = _latLastFrame = 0;
 }
 
@@ -524,10 +617,11 @@ void AnimStation::onMidi(uint8_t status, uint8_t d1, uint8_t d2) {
 void AnimStation::onHostEvent(const HostInputEvent& e) {
   char m[22];
   switch (e.type) {
-    case HostEvtType::Connected:    autoSelect(e.devIndex); break;
+    case HostEvtType::Connected:    if (e.devIndex == WiimoteHost::SLOT) wiimoteOn(); else autoSelect(e.devIndex); break;
     case HostEvtType::Disconnected:
-      snprintf(m, sizeof m, "USB unplugged"); monPush(m);
-      if (e.devIndex == _hidSlot) { _hidSlot = -1; _hidAxSeen = 0; _hidBtn = 0; }
+      snprintf(m, sizeof m, e.devIndex == WiimoteHost::SLOT ? "Wiimote gone" : "USB unplugged"); monPush(m);
+      if (e.devIndex == WiimoteHost::SLOT) say(m, 3000);
+      if (e.devIndex == _hidSlot) { _ph.release(); _hidSlot = -1; _hidAxSeen = 0; _hidBtn = 0; }
       break;
     case HostEvtType::MidiCC: case HostEvtType::MidiNoteOn: case HostEvtType::MidiNoteOff: case HostEvtType::MidiOther:
       _latCurEvt = e.tUs; onMidi(e.status, e.index, (uint8_t)e.value); _latCurEvt = 0; break;
@@ -536,6 +630,7 @@ void AnimStation::onHostEvent(const HostInputEvent& e) {
       if (_screen == Screen::Monitor) { snprintf(m, sizeof m, "AX%u %d", e.index, e.value); monPush(m); }
       if (e.index < 8) { _hidAx[e.index] = e.value; _hidAxSeen |= (uint8_t)(1u << e.index); _hidSlot = (int8_t)e.devIndex; snprintf(_monLast, sizeof _monLast, "A%u %d", e.index, e.value); }
       latMark(0);
+      if (_mapHold && e.index < 8 && !(e.devIndex == WiimoteHost::SLOT && e.index >= 2) && abs((int)e.value - (int)_holdAx[e.index]) > HOLD_AXIS) { float k; if (_map.knobValue(Anim::MapGraph::AXIS, e.index, k)) mapHoldEnd(); }
       if (_mapOn) _map.feedControl(Anim::MapGraph::AXIS, 0, e.index, (e.value + 32767) / 65534.0f);
       if (_hidProf >= 0) _ph.onAxis(e.index, e.value);
       break;
@@ -544,6 +639,7 @@ void AnimStation::onHostEvent(const HostInputEvent& e) {
       if (_screen == Screen::Monitor) { snprintf(m, sizeof m, "BTN%u %d", e.index, e.value); monPush(m); }
       if (e.index < 32) { if (e.value) _hidBtn |= 1u << e.index; else _hidBtn &= ~(1u << e.index); _hidSlot = (int8_t)e.devIndex; snprintf(_monLast, sizeof _monLast, "B%u %s", e.index, e.value ? "on" : "off"); }
       latMark(0);
+      if (_mapHold && e.value) { float k; if (_map.knobValue(Anim::MapGraph::BTN, e.index, k)) mapHoldEnd(); }
       if (_mapOn) _map.feedControl(Anim::MapGraph::BTN, 0, e.index, e.value ? 1.0f : 0.0f);
       if (_hidProf >= 0) _ph.onButton(e.index, e.value != 0, *this);
       break;
@@ -552,22 +648,27 @@ void AnimStation::onHostEvent(const HostInputEvent& e) {
 
 // ------------------------------------------------------------------ PanelHost
 void AnimStation::setValue(int ch, int v) {
-  if (ch < 0 || ch >= CH || _robot.ch[ch].tgt == Tgt::Off || teachLocked(ch) || mapOwns(ch)) return;
+  if (ch < 0 || ch >= CH || _robot.ch[ch].tgt == Tgt::Off || teachLocked(ch) || mapOwns(ch) || _eng.hold[ch]) return;
+  const bool pat = _pat.running(ch);
   if (_pk[ch]) {                                         // soft take-over: ignore the control until it is near the servo
-    int cur = _eng.out[ch];
+    int cur = pat ? _pat.base(ch) : _eng.out[ch];
     if (abs(v - cur) > PICKUP_WINDOW) return;
     _pk[ch] = false;
   }
   _homeMask &= (uint16_t)~(1u << ch);                    // the hand takes this joint over
+  if (pat) { _pat.setBase(ch, v); return; }              // the generator swings around the fader
   _eng.setLive(ch, (uint16_t)v, millis());
 }
 
-void AnimStation::nudge(int ch, int d) {
-  if (ch < 0 || ch >= CH || _robot.ch[ch].tgt == Tgt::Off || teachLocked(ch) || mapOwns(ch)) return;
+void AnimStation::nudge(int ch, int d, int max) {
+  if (ch < 0 || ch >= CH || _robot.ch[ch].tgt == Tgt::Off || teachLocked(ch) || mapOwns(ch) || _eng.hold[ch]) return;
   _homeMask &= (uint16_t)~(1u << ch);
-  int v = (int)_eng.live[ch] + d; if (v < 0) v = 0; if (v > VMAX) v = VMAX;
+  int v = (int)_eng.live[ch]; if (d > 0 && v >= max) return;
+  v += d; if (v < 0) v = 0; if (d > 0 && v > max) v = max;
   _eng.setLive(ch, (uint16_t)v, millis());
 }
+
+void AnimStation::smooth(bool on) { if (on == _smooth) return; _smooth = on; say(on ? "Smooth ON" : "Smooth OFF"); }
 
 void AnimStation::setKnob(int ch, int v7) { _eng.setKnob(ch, (uint8_t)v7); }
 
@@ -576,6 +677,10 @@ void AnimStation::toggle(Act w, int ch) {
   if (w == Act::Arm)  { if (_eng.state() != Engine::State::Rec && _robot.ch[ch].tgt != Tgt::Off) { _eng.arm[ch] = !_eng.arm[ch]; invalidatePickup(); } }
   if (w == Act::Mute) _eng.mute[ch] = !_eng.mute[ch];
   if (w == Act::Solo) _eng.solo[ch] = !_eng.solo[ch];
+  if (w == Act::Hold) {
+    if (!_eng.hold[ch] && !_pat.paused(ch)) { _homeMask &= (uint16_t)~(1u << ch); _eng.setHold(ch, true); }
+    else { _pat.resume(ch); _pat.glideFrom(ch, _eng.live[ch]); _eng.setHold(ch, false); _pk[ch] = true; }      // the fader may be somewhere else by now
+  }
 }
 
 void AnimStation::armAll() {
@@ -603,7 +708,14 @@ void AnimStation::transport(Act a) {
       startHome();
       if (_homeMask) say("Home > start pos", 2000);
       break;
+    case Act::Rewind:                                    // start of the take: the arm goes to its first pose; a playing take starts again
+      if (_eng.state() == Engine::State::Rec) { say("Stop first"); break; }
+      _homeMask = 0; _eng.seek(0, millis()); invalidatePickup();
+      break;
+    case Act::TakePrev: takeStep(-1); break;
+    case Act::TakeNext: takeStep(+1); break;
     case Act::Teach: {
+      patternPause();
       _teach = !_teach; for (int c = 0; c < CH; ++c) _torque[c] = -1;
       if (_teach) {                                      // joints are only released when armed: arm every servo joint if nothing is armed yet
         bool any = _eng.state() == Engine::State::Rec; for (int c = 0; c < CH; ++c) any |= _eng.arm[c];
@@ -616,15 +728,19 @@ void AnimStation::transport(Act a) {
         say("Teach OFF");
       }
       break; }
-    case Act::Torque: {                                  // all bus servos, armed or not.  servoFrame() releases them, and on the way back holds the pose they are in
-      bool any = false; for (int c = 0; c < CH; ++c) any |= hasSt(c);
-      if (!any) { say("No torque switch"); break; }      // RC servos / CRSF
+    case Act::Torque: {                                  // all servos, armed or not.  RC servos: pulses off / on, back to the last position sent.  Bus servos:  servoFrame() releases them, and on the way back holds the pose they are in
+      bool any = false; for (int c = 0; c < CH; ++c) any |= hasSt(c) || hasPca(c);
+      if (!any && !_torqueOff) { say("No torque switch"); break; }      // CRSF; but always allow on: the robot may have been changed while it was off
       if (_eng.state() == Engine::State::Play) { _eng.stop(millis()); }   // never jump to a playing take when torque returns
+      patternPause();
       _torqueOff = !_torqueOff; for (int c = 0; c < CH; ++c) _torque[c] = -1;
       invalidatePickup();
       _homeMask = 0;                                     // off: released at once, wherever the arm is
       if (!_torqueOff) { _homeCap = 0; _homeCapAt = millis(); }                 // on: holds the pose it is in, strength from 0 up to the gain setting in at most 1 s
       if (!_torqueOff && _eng.state() == Engine::State::Stop) _eng.home();      // playhead to the start: a scrubbed take must not pull the joints away
+      if (!_torqueOff) for (int c = 0; c < CH; ++c) if (hasPca(c)) {             // scrubbing or loading a take while they were off must not move them either
+        _eng.out[c] = _pcaLast[c]; _eng.live[c] = (uint16_t)constrain((int)_pcaLast[c] - _eng.knob[c], 0, VMAX); _pk[c] = true;
+      }
       say(_torqueOff ? "Torque OFF" : "Torque ON", 2000);
       break; }
     default: break;
@@ -640,6 +756,12 @@ void AnimStation::gain(int g) {
   char m[22]; snprintf(m, sizeof m, "Gain %d%%", (g + 5) / 10); say(m, 700);
 }
 
+void AnimStation::gainStep(int d, int floor) {
+  int g = _gain + d;
+  if (d < 0 && g < floor) g = _gain < floor ? _gain : floor;   // never raises a gain that is already lower
+  gain(g);
+}
+
 void AnimStation::scrub(int v12) { _eng.seek((uint32_t)((uint64_t)_eng.take().lenMs * (uint32_t)v12 / VMAX), millis()); invalidatePickup(); }
 
 // ------------------------------------------------------------------ transport
@@ -647,8 +769,24 @@ void AnimStation::doPlay() { if (_torqueOff) { say("Torque is OFF"); return; } i
 
 void AnimStation::doRec() {
   bool any = false; for (int c = 0; c < CH; ++c) any |= _eng.arm[c];
-  if (!any && _robot.autoArm) { for (int c = 0; c < CH; ++c) _eng.arm[c] = _robot.ch[c].tgt != Tgt::Off; any = true; say("All joints armed"); }
+  if (!any && _robot.autoArm) { for (int c = 0; c < CH; ++c) _eng.arm[c] = _robot.ch[c].tgt != Tgt::Off; any = true; _recArmed = true; say("All joints armed"); }
   if (!_eng.record(millis())) say("Arm a channel first");
+}
+
+void AnimStation::takeStep(int dir) {                    // panel buttons: previous / next take on the disk, around the ends
+  if (_eng.state() == Engine::State::Rec) { say("Stop first"); return; }
+  if (_eng.state() == Engine::State::Play) doStop();
+  autoSave();
+  if (_eng.dirty) return;                                // could not be saved (autoSave shows why): do not throw it away
+  _store.scan();
+  int n = _store.count(), cur = -1;
+  if (!n) { say("No takes on disk"); return; }
+  const char* nm = _eng.take().name; size_t l = strlen(nm);
+  if (l) for (int i = 0; i < n && cur < 0; ++i) { const char* f = _store.entry(i).file; if (!strncasecmp(f, nm, l) && (f[l] == 0 || f[l] == '.')) cur = i; }
+  int i = cur < 0 ? (dir > 0 ? 0 : n - 1) : (cur + dir + n) % n;
+  if (i == cur) { say("Only one take"); return; }
+  openFile(i);
+  if (_currentFile == i) say(_store.entry(i).file, 2000);
 }
 
 void AnimStation::doStop() {
@@ -727,11 +865,13 @@ void AnimStation::tick() {
   uint32_t t0 = 0;
   if (_latOn) { t0 = micros(); if (_latLastTick) _latLoop.add(t0 - _latLastTick); _latLastTick = t0; }   // gap between passes = loop stalls (OLED, SD, CLI ...)
   if (now - _lastFrame < FRAME_MS) return;
-  uint32_t dt = now - _lastFrame; _lastFrame = now;
+  static uint32_t ran = 0; uint32_t dt = now - ran; ran = now;
+  _lastFrame += FRAME_MS; if (now - _lastFrame >= FRAME_MS) _lastFrame = now;    // fixed 50 Hz: a late frame is caught up, a missed one is not
   if (_hidProf >= 0) _ph.tick(dt, *this);
   servoFrame(now);
   homeStep(now);
   if (_mapOn) mapEarly(now);
+  patternStep(dt);
   Engine::State before = _eng.state();
   _eng.tick(now);
   if (_mapOn) mapLate();
@@ -751,6 +891,7 @@ void AnimStation::tick() {
       int b = tot < 5000 ? 0 : tot < 10000 ? 1 : tot < 20000 ? 2 : tot < 30000 ? 3 : tot < 50000 ? 4 : 5; ++_latBin[b];
     }
   }
+  if (_recArmed && !_teach && _eng.state() != Engine::State::Rec) { _recArmed = false; for (int c = 0; c < CH; ++c) _eng.arm[c] = false; invalidatePickup(); }
   panelFeedback(now);
   if (before == Engine::State::Rec && _eng.state() == Engine::State::Stop) autoSave();      // take full (10 min)
   if (before == Engine::State::Play && _eng.state() == Engine::State::Stop) invalidatePickup();
@@ -766,8 +907,8 @@ void AnimStation::leaveUi() {
   _homeMask = 0;
   _eng.stop(millis()); autoSave();
   for (int c = 0; c < CH; ++c) if (hasSt(c) && _servoIo) st3215Bus.setTorqueLimit(_robot.ch[c].id, 1000);   // other screens expect full torque
-  for (int c = 0; c < CH; ++c) _gainSent[c] = -1;
-  _servoIo = false;
+  for (int c = 0; c < CH; ++c) _gainSent[c] = _pSent[c] = -1;
+  _servoIo = false; st3215Bus.waitAck(true);
 }
 
 void AnimStation::newTake() {
@@ -863,8 +1004,27 @@ void AnimStation::render(OledUi& ui) {
   g.clearDisplay();
   g.setTextSize(1);
   g.setTextColor(SSD1306_WHITE);
+  ui.holdDisplay = true;                                    // a full transfer here would hold up the servos for 16 ms
   if (_screen == Screen::Files) renderFiles(ui); else if (_screen == Screen::Take) renderTake(ui); else if (_screen == Screen::Link) renderLink(ui); else if (_screen == Screen::Disk) renderDisk(ui); else if (_screen == Screen::Menu) renderMenu(ui); else renderMonitor(ui);
-  g.display();
+  ui.holdDisplay = false;
+  uint32_t now = millis(); if (now - _oledDrawn > 200) _oledFull = true; _oledDrawn = now;      // coming from another screen: its picture is on the panel
+  const uint8_t* b = g.getBuffer();
+  for (int t = 0; t < 16; ++t) if (_oledFull || memcmp(b + t * 32, _oledShown + t * 32, 32)) _oledTodo |= (uint16_t)(1u << t);
+  _oledFull = false;
+}
+
+void AnimStation::oledPush(OledUi& ui) {
+  const uint32_t now = millis();
+  if (!_oledTodo || (now - _lastFrame >= FRAME_MS - 2 && now - _oledSent < 40)) return;      // only in the time left in a frame, but never shut out for good
+  _oledSent = now;
+  while (!(_oledTodo & (1u << _oledTile))) _oledTile = (uint8_t)((_oledTile + 1) & 15);
+  const uint8_t t = _oledTile, page = t / 4, col = (uint8_t)((t & 3) * 32);
+  _oledTodo &= (uint16_t)~(1u << t); _oledTile = (uint8_t)((t + 1) & 15);
+  uint8_t* shown = _oledShown + t * 32; memcpy(shown, ui.gfx().getBuffer() + t * 32, 32);
+  const uint8_t win[7] = { 0x00, 0x21, col, (uint8_t)(col + 31), 0x22, page, page };          // column and page window of this tile
+  Wire.setClock(HW::ENC_I2C_HZ);                            // the display library leaves the bus at 100 kHz
+  Wire.beginTransmission(HW::OLED_ADDR); Wire.write(win, sizeof win); Wire.endTransmission();
+  Wire.beginTransmission(HW::OLED_ADDR); Wire.write((uint8_t)0x40); Wire.write(shown, 32); Wire.endTransmission();
 }
 
 void AnimStation::renderFiles(OledUi& ui) {
@@ -912,7 +1072,7 @@ void AnimStation::mapsScan() {                           // names that start lik
 }
 
 int AnimStation::menuCount() const {
-  switch (_menu) { case Menu::Main: return 7; case Menu::Input: return 3; case Menu::Mapping: return 4; case Menu::Output: return 3; case Menu::System: return 5;
+  switch (_menu) { case Menu::Main: return 7; case Menu::Input: return WiimoteHost::BUILT ? 4 : 3; case Menu::Mapping: return 4; case Menu::Output: return 3; case Menu::System: return 5;
     case Menu::Panels: return _nProf + 1; case Menu::Robots: return ROBOT_PRESETS + 1; case Menu::Network: return 10;
     case Menu::Scan: { AnimWeb& w = animWeb(); return (w.scanState() == AnimWeb::SCAN_DONE ? (w.scanCount() ? w.scanCount() : 1) : 1) + 1; }
     default: return _nMaps + 1; }
@@ -935,6 +1095,7 @@ void AnimStation::menuText(int i, char* b, size_t n) const {
     case Menu::Input:
       if (i == 0) snprintf(b, n, "Panel %s >", _nProf ? _prof[_selProf].name : "-");
       else if (i == 1) snprintf(b, n, "MIDI/HID monitor");
+      else if (WiimoteHost::BUILT && i == 2) wiimote.text(b, n);
       else snprintf(b, n, "Back");
       break;
     case Menu::Mapping:
@@ -1009,6 +1170,11 @@ bool AnimStation::menuClick(int i) {
     case Menu::Input:
       if (i == 0) { _mcur[(int)Menu::Panels] = _selProf; _menu = Menu::Panels; }
       else if (i == 1) { _monView = (_hidSlot >= 0 && !usbHost.midiMounted()) ? 1 : 0; _screen = Screen::Monitor; }   // start on the device that is plugged in
+      else if (WiimoteHost::BUILT && i == 2) {                       // the row shows how it goes
+        if (wiimote.state() != WiimoteHost::St::Idle) wiimote.stop();
+        else if (_eng.state() != Engine::State::Stop) say("Stop the take first");         // loading the Bluetooth firmware holds up the servo frame
+        else wiimote.connect();
+      }
       else _menu = Menu::Main;
       break;
     case Menu::Mapping:
@@ -1141,7 +1307,7 @@ void AnimStation::renderMonMidi(OledUi& ui) {
     for (int i = 0; _pm.inRule(i, src, num, act, ch); ++i) {
       if (src == Src::Pb) { addBar(1, 0, 0); continue; }
       if (src != Src::Cc && src != Src::Note) continue;
-      bool cont = act == Act::Val || act == Act::Knob || act == Act::Scrub || act == Act::Gain || act == Act::Rel || act == Act::Jog;
+      bool cont = act == Act::Val || act == Act::Knob || act == Act::Scrub || act == Act::Gain || act == Act::Rel || act == Act::Jog || act == Act::Amp || act == Act::Freq || act == Act::Phase;
       if (src == Src::Cc && cont) { if (act == Act::Rel && ch >= 1 && ch <= CH) addBar(2, (uint8_t)num, ch); else addBar(0, (uint8_t)num, 0); }
       else addBox(src == Src::Cc ? 3 : 4, (uint8_t)num);
     }
@@ -1213,10 +1379,10 @@ void AnimStation::renderTake(OledUi& ui) {
     g.printf("%-5s %-4s %2lu.%lu/%lu.%lu", nm, st, (unsigned long)(pos / 1000), (unsigned long)((pos / 100) % 10),
              (unsigned long)(t.lenMs / 1000), (unsigned long)((t.lenMs / 100) % 10));
   }
-  bool stRobot = false; for (int c = 0; c < CH; ++c) stRobot |= hasSt(c);
-  if (_servoIo && stRobot) { g.setCursor(122, 0); g.print(_stErr > 5 ? "!" : (_torqueOff ? "L" : _teach ? "T" : " ")); }
+  bool stRobot = false, rc = false; for (int c = 0; c < CH; ++c) { stRobot |= hasSt(c); rc |= hasPca(c); }
+  if (_servoIo && (stRobot || rc)) { g.setCursor(122, 0); g.print(stRobot && _stErr > 5 ? "!" : (_torqueOff ? "L" : _teach ? "T" : " ")); }
   for (int c = 0; c < CH; ++c) {                          // flags: R arm / S solo / M mute / . has data / - empty / x unused
-    char f = _robot.ch[c].tgt == Tgt::Off ? 'x' : _eng.arm[c] ? 'R' : _eng.solo[c] ? 'S' : _eng.mute[c] ? 'M' : _eng.hasData(c) ? '.' : '-';
+    char f = _robot.ch[c].tgt == Tgt::Off ? 'x' : _eng.arm[c] ? 'R' : _eng.solo[c] ? 'S' : _eng.mute[c] ? 'M' : _eng.hold[c] || _pat.paused(c) ? 'H' : _eng.hasData(c) ? '.' : '-';
     if (c == _sel) { g.fillRect(c * 8, 8, 8, 8, SSD1306_WHITE); g.setTextColor(SSD1306_BLACK); }
     g.setCursor(c * 8 + 1, 8); g.print(f);
     g.setTextColor(SSD1306_WHITE);

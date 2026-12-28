@@ -4,12 +4,15 @@
 #include "anim_station.h"
 #include "../app/web_page.h"
 #include "../drivers/usb_host_engine.h"
+#include "../drivers/wiimote.h"
 
 #if defined(BOARD_ANIM_PICO2W)
 void bootStage(const char* what, int pct);            // main.cpp: full-screen status line (the join below blocks for up to 15 s)
 #endif
 
 namespace {
+// WiFi.disconnect() switches the whole radio chip off, Bluetooth included: that has to stop first.
+void radioOff() { wiimote.radioDown(); WiFi.disconnect(); }
 WebServer srv(80);
 char jbuf[2600];                                   // one live frame
 
@@ -92,7 +95,7 @@ bool AnimWeb::startScan(char* msg, size_t n) {
   if (_on && _mode != JOINED) { snprintf(msg, n, "stop Wi-Fi first"); return false; }   // the radio is busy being the access point
   _scanRadioWasOff = !_on;
   _nScan = 0;
-  if (WiFi.scanNetworks(true) != -1) { _scan = SCAN_FAIL; snprintf(msg, n, "scan failed"); if (_scanRadioWasOff) WiFi.disconnect(); return false; }
+  if (WiFi.scanNetworks(true) != -1) { _scan = SCAN_FAIL; snprintf(msg, n, "scan failed"); if (_scanRadioWasOff) radioOff(); return false; }
   _scan = SCAN_BUSY; _scanT0 = millis();
   snprintf(msg, n, "scanning");
   return true;
@@ -119,7 +122,7 @@ void AnimWeb::pollScan() {
     strcpy(_scanSsid[j + 1], s); _scanRssi[j + 1] = v;
   }
   WiFi.scanDelete();
-  if (_scanRadioWasOff && !_on) WiFi.disconnect();      // radio back off, so begin() starts from scratch
+  if (_scanRadioWasOff && !_on) radioOff();      // radio back off, so begin() starts from scratch
   _scan = r < 0 ? SCAN_FAIL : SCAN_DONE;
 }
 
@@ -143,7 +146,7 @@ bool AnimWeb::begin(char* msg, size_t n) {
 #endif
     }
     if (WiFi.status() == WL_CONNECTED) _mode = JOINED;
-    else { WiFi.disconnect(); Serial.printf("[wifi] could not join '%s', starting the access point instead\n", _ssid); }
+    else { radioOff(); Serial.printf("[wifi] could not join '%s', starting the access point instead\n", _ssid); }
   }
   if (_mode == OFF) {
     const char* as = _join ? "AnimStation" : _ssid; const char* ap = _join ? "animation" : _pass;
@@ -162,7 +165,7 @@ bool AnimWeb::begin(char* msg, size_t n) {
 void AnimWeb::end() {
   if (!_on) return;
   srv.stop();
-  if (_mode == JOINED) WiFi.disconnect(); else WiFi.softAPdisconnect(true);
+  if (_mode == JOINED) radioOff(); else { wiimote.radioDown(); WiFi.softAPdisconnect(true); }
   _on = false; _mode = OFF;
 }
 
@@ -288,7 +291,7 @@ void AnimWeb::routes() {
     s += "{\"disk\":\""; s += st._store.diskName(); s += "\",\"locked\":";      // locked: flash cannot be written while a USB device is attached
     s += (st._store.disk() == Anim::Disk::Flash && usbHost.hasDevice() && !Anim::Store::forceFlashWrites) ? "true" : "false";
     s += ",\"usb\":["; bool first = true;
-    for (int k = 0; k < 4; ++k) if (usbHost.vid(k)) { char u[16]; snprintf(u, sizeof u, "%s\"%04x,%04x\"", first ? "" : ",", usbHost.vid(k), usbHost.pid(k)); s += u; first = false; }
+    for (int k = 0; k <= WiimoteHost::SLOT; ++k) if (st.devVid(k)) { char u[16]; snprintf(u, sizeof u, "%s\"%04x,%04x\"", first ? "" : ",", st.devVid(k), st.devPid(k)); s += u; first = false; }
     s += "],\"panels\":[";
     for (int i = 0; i < st._nProf; ++i) {
       char id[24]; st.panelId(i, id, sizeof id);

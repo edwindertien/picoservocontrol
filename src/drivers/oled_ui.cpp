@@ -1226,7 +1226,7 @@ void OledUi::compactList(const char* tab, int total, int selected, bool editing,
     int ty = (32 - th) * selected / (total - 1);
     g.fillRect(125, ty, 3, th, _OLED_COLOR_ON);
   }
-  g.display();
+  if (!holdDisplay) g.display();
 #else
   (void)tab; (void)editing; (void)activeIdx;
   header("List");
@@ -1248,7 +1248,7 @@ void OledUi::compactStatus(const char* tab, const char* l0, int bar0, const char
   if (l1)        { g.setCursor(12, y); g.print(l1); y += 8; }
   if (bar1 >= 0) { g.drawRect(12, y + 1, 116, 4, _OLED_COLOR_ON); int w = (114 * bar1) / 1000; if (w > 0) g.fillRect(13, y + 2, w > 114 ? 114 : w, 2, _OLED_COLOR_ON); y += 6; }
   if (l2)        { g.setCursor(12, 24); g.print(l2); }
-  g.display();
+  if (!holdDisplay) g.display();
 #else
   header(tab); _display.setCursor(0, 14); if (l0) _display.println(l0); if (l1) _display.println(l1); if (l2) _display.println(l2); _display.display();
 #endif

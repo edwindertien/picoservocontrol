@@ -1,7 +1,7 @@
-# BetaFPV (ELRS) radio as USB joystick, speed control: sticks = velocity for ch1-4, aux knobs/switches = absolute ch5-8.
+# BetaFPV LiteRadio 4 as USB joystick, speed control: sticks = velocity for ch1-4, aux knobs/switches = absolute ch5-8.
 # Axis order follows the USB report (X Y Z Rx Ry Rz slider slider) - re-order here if your stick mode differs.
-# Pick it by hand (Input > Panel); 'BetaFPV joystick' (position control) is the one found automatically.
-panel,BetaFPV speed
+# Pick it by hand (Input > Panel); 'LiteRadio 4' (position control) is the one found automatically.
+panel,LiteRadio 4 speed
 kind,hid
 deadzone,2500
 in,axis,0,rate,1,1500

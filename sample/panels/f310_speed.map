@@ -1,0 +1,31 @@
+# Logitech F310, speed control, switch on the back on D (on X it is not a standard HID device), MODE light off (MODE swaps left stick and D-pad).
+# Pick it by hand (Input > Panel); 'Logitech F310' (position control) is the one found automatically.
+# The sticks set the SPEED of a joint: hold = keep moving, release = stay there.  Layout as on the LiteRadio.
+#   left stick   horizontal = pan (ch 1)          vertical = reach out / fold in (lift ch 2 and elbow ch 3 opposite)
+#   right stick  horizontal = roll (ch 5)         vertical = head up / down (wrist ch 4)
+#   D-pad        up / down = body up / bow (lift and elbow the same way)
+#   LT opens the gripper (ch 6, up to 2048 = wide enough), RT closes it
+#   A play / stop   B stop, again = home   Y record   X loop   LB / RB step back / forward   Back home   Start torque off / on (hold the arm!)
+# Buttons: 0 X, 1 A, 2 B, 3 Y, 4 LB, 5 RB, 6 LT, 7 RT, 8 Back, 9 Start, 10 / 11 stick press; D-pad 12 up, 13 right, 14 down, 15 left.
+panel,Logitech F310 speed
+kind,hid
+deadzone,3000
+in,axis,0,rate,1,1800,expo
+in,axis,1,rate,2,1800,expo,inv
+in,axis,1,rate,3,1800,expo
+in,axis,2,rate,5,2000,expo
+in,axis,3,rate,4,1800,expo
+in,btn,12,rate,2,800,inv
+in,btn,12,rate,3,800,inv
+in,btn,14,rate,2,800
+in,btn,14,rate,3,800
+in,btn,6,rate,6,2500,2048
+in,btn,7,rate,6,2500,inv
+in,btn,1,playtoggle
+in,btn,2,stophome
+in,btn,3,rectoggle
+in,btn,0,loop
+in,btn,4,stepb
+in,btn,5,stepf
+in,btn,8,home
+in,btn,9,torque

@@ -81,13 +81,14 @@ private:
 
   static constexpr KnownUsbDevice KNOWN_DEVICES[] = {
     { 0x0944, 0x0117, "nanoK2"     },
+    { 0x0944, 0x0134, "nanoKStudio" },
     { 0x1397, 0x00b3, "X-TouchMi"  },
     { 0x1397, 0x00b0, "X-TouchMi"  },
     { 0x1397, 0x00b2, "X-TouchCo"  },
     { 0x1397, 0x00bc, "BCF2000"    },
     { 0x09e8, 0x0031, "MIDImix"    },
-    { 0x046d, 0xc21d, "F310"       },
-    { 0x046d, 0xc216, "F310 XI"    },
+    { 0x046d, 0xc21d, "F310 X!"    },
+    { 0x046d, 0xc216, "F310"       },
     { 0x0483, 0x572b, "BetaFPV"    },
     { 0x256f, 0xc635, "SpaceMse"   },
     { 0x256f, 0xc631, "SpaceMse"   },

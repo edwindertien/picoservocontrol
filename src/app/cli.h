@@ -38,11 +38,11 @@ private:
   // commands (cli.cpp)
   void cmdHelp(int, char**);   void cmdStatus(int, char**); void cmdInfo(int, char**);
   void cmdReboot(int, char**); void cmdBootsel(int, char**);
-  void cmdMidi(int, char**);   void cmdUsb(int, char**);    void cmdPanel(int, char**);
+  void cmdMidi(int, char**);   void cmdUsb(int, char**);    void cmdWii(int, char**);    void cmdPanel(int, char**);
   void cmdRobot(int, char**);  void cmdAnim(int, char**);   void cmdTake(int, char**);
   void cmdSt(int, char**);     void cmdSd(int, char**);     void cmdDiag(int, char**);
   void cmdEnc(int, char**);
-  void cmdTransport(int, char**);  void cmdChannel(int, char**);  void cmdGain(int, char**);  void cmdFb(int, char**);  void cmdCrsf(int, char**);  void cmdDisk(int, char**);  void cmdMap(int, char**);  void cmdWifi(int, char**);  void cmdLat(int, char**);  void cmdSet(int, char**);
+  void cmdTransport(int, char**);  void cmdChannel(int, char**);  void cmdGain(int, char**);  void cmdSmooth(int, char**);  void cmdFb(int, char**);  void cmdCrsf(int, char**);  void cmdDisk(int, char**);  void cmdMap(int, char**);  void cmdWifi(int, char**);  void cmdLat(int, char**);  void cmdSet(int, char**);
 
   // raw hardware diagnostics (cli_diag.cpp)
   void diag_dxl2Ping();  void diag_dxl2Broadcast(); void diag_dxl1Ping();  void diag_dxl1Raw();

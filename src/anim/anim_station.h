@@ -3,6 +3,7 @@
 #include "anim_engine.h"
 #include "anim_store.h"
 #include "anim_panel.h"
+#include "anim_pattern.h"
 #include "anim_robot.h"
 #include "anim_map.h"
 #include "anim_map_link.h"
@@ -26,6 +27,14 @@ class AnimStation : private Anim::PanelHost, private Anim::MapHost {
   friend class Cli;
   friend class AnimWeb;                                    // Wi-Fi page (anim_web.cpp)                                         // serial command line (app/cli.cpp)
 public:
+  struct LatStat {
+    uint32_t n = 0, mn = 0xFFFFFFFFu, mx = 0; uint64_t sum = 0;
+    void add(uint32_t v) { ++n; sum += v; if (v < mn) mn = v; if (v > mx) mx = v; }
+  };
+  enum LatPart : uint8_t { LP_STATION, LP_INPUT, LP_SERVOTOOLS, LP_USB, LP_DRAW, LP_OLED, LP_MIDI, LP_CLI, LP_N };   // who holds up the main loop
+  LatStat  _latPart[LP_N];
+  void latPart(LatPart p, uint32_t t0) { if (_latOn) _latPart[p].add(micros() - t0); }
+  void oledPush(OledUi& ui);                                // one 32x8 tile per call
   void begin(bool oledOk);
   void tick();                                              // every loop()
   void onMidi(uint8_t status, uint8_t d1, uint8_t d2);      // any MIDI source (device port, TRS jack)
@@ -53,7 +62,7 @@ public:
   // mapping graph (mapping.json from the editor): control inputs -> channels, with filters / IK / overlays
   bool mapLoad(const char* name, char* msg, size_t n);      // /maps/<name>[.json] on the SD card
   bool mapLoadText(const char* json, size_t len, const char* name, char* msg, size_t n);
-  void mapEnable(bool on) { if (on && !_map.active()) return; _mapOn = on; if (on) _map.reset(); }
+  void mapEnable(bool on) { if (on && !_map.active()) return; _mapOn = on; _mapHold = _mapFade = false; if (on) _map.reset(); }
   bool mapOn() const { return _mapOn; }
   void setRangeAuto(bool on) { _rangeAuto = on; }
   bool rangeAuto() const { return _rangeAuto; }
@@ -77,17 +86,27 @@ private:
   bool    _rangeAuto = true;
   bool    _teachArmed = false;                              // teach mode armed the joints itself (and disarms them again when it ends)
   Anim::ChanCfg eff(int c) const;                           // channel config with the read-back range applied
+  bool    _recArmed = false;                                // REC armed the joints itself: disarm them afterwards, armed joints do not follow the playhead
+  void takeStep(int dir);
   uint8_t  _noReply = 0, _pollCh = 0; uint32_t _pollAt = 0, _linkAt = 0;   // servo reads without an answer in a row; presence check
   bool stLink(); int stRead(int c);
   uint16_t _homeMask = 0; bool _homeBegun = false; uint32_t _homeT0 = 0, _homeMs = 0; uint16_t _homeFrom[Anim::CH] = {0};   // slow move to the default position (bit per joint still moving)
   int  _homeCap = 1000; uint32_t _homeCapAt = 0;            // gain limit: during and just after the move of the Home button, and while torque comes back
+  Anim::Pattern _pat;                                       // sine generators (panel actions amp / freq / phase)
+  void patternStep(uint32_t dtMs);
+  void patternPause();                                      // Home, torque off, teach: nothing may start moving by itself afterwards; "hold" of a channel starts it again
+  void patternClear();                                      // panel gone or replaced: every generator off, every hold released
   void startHome();
   void homeStep(uint32_t now);
+  bool _smooth = false, _smMatch = true; int _smPct = 150; uint8_t _smAcc = 150;      // smoothing switch: servo speed = speed of the movement x _smPct %, servo acceleration (CLI "smooth"; not stored)
+  int16_t _stPrev[Anim::CH]; float _stV[Anim::CH];          // last goal and streaming speed per ST channel
   int8_t  _torque[Anim::CH];                                // -1 unknown, 0 off, 1 on
-  int     _gain = 1000;                                     // master gain 0..1000 permille -> servo torque limit
-  int16_t _gainSent[Anim::CH];                              // last value written per ST channel (-1 = must (re)send)
+  int     _gain = 1000;                                     // master gain 0..1000 permille -> P gain of the servos (Robot::pmax = 100 %)
+  int16_t _gainSent[Anim::CH];                              // last torque limit written per ST channel (-1 = must (re)send)
+  int16_t _pSent[Anim::CH];                                 // same for the P gain
   uint8_t _gainRR = 0;
   bool    _monSerial = false;                               // CLI "midi mon": print every incoming message
+  uint16_t _pcaLast[Anim::CH];                              // RC servos: last position sent while the outputs were on (they cannot be read back)
   bool    _pk[Anim::CH];                                    // waiting for the panel control to reach the servo (soft take-over)
   uint32_t _lastFrame = 0, _lastFb = 0;
   bool    _forceFb = true, _midiWasMounted = false, _fbOn = true;
@@ -123,23 +142,30 @@ private:
   void mapEarly(uint32_t now);                              // graph blocks that do not depend on playback -> live input of the engine
   void mapLate();                                           // blocks downstream of in.chan -> overlay on the engine output
   void mapAutoload();
-  bool mapOwns(int ch) const { return _mapOn && _map.used(ch) && !_map.isLate(ch); }   // a live-stage graph output drives this channel
+  bool mapDrives(int ch) const { return _mapOn && _map.used(ch) && !_map.isLate(ch); }   // a live-stage graph output belongs to this channel
+  bool mapOwns(int ch) const { return mapDrives(ch) && !_mapHold; }                        // ... and drives it now
+  // Home with the graph of a HID panel: its sticks would pull the arm straight back, so the graph waits until one of its controls is moved, then fades in.
+  bool     _mapHold = false, _mapFade = false; uint32_t _mapFadeT0 = 0;
+  uint16_t _mapFrom[Anim::CH] = {0}; int16_t _holdAx[8] = {0};
+  void mapHoldStart();
+  void mapHoldEnd();
 
   // ---- timing probe (CLI "lat"): panel event -> servo write, in microseconds
-  struct LatStat {
-    uint32_t n = 0, mn = 0xFFFFFFFFu, mx = 0; uint64_t sum = 0;
-    void add(uint32_t v) { ++n; sum += v; if (v < mn) mn = v; if (v > mx) mx = v; }
-  };
   bool     _latOn = false, _latPending = false;
   uint32_t _latEvtUs = 0, _latPickUs = 0, _latLastTick = 0, _latLastFrame = 0, _latCurEvt = 0;
   LatStat  _latUsb, _latWait, _latWrite, _latTotal, _latLoop, _latPeriod, _latFbMsg;
   uint32_t _latBin[6] = {0, 0, 0, 0, 0, 0};                 // total latency: <5, <10, <20, <30, <50, >=50 ms
+  // The picture goes to the OLED in small pieces, only what changed and only when the next servo frame is not due yet:
+  // a full transfer takes longer than half a frame and made the servo updates irregular.
+  bool     _oledFull = true;                                // next push sends everything (another screen has drawn meanwhile)
+  uint32_t _oledDrawn = 0, _oledSent = 0;
+  uint8_t  _oledShown[512] = {}, _oledTile = 0; uint16_t _oledTodo = 0;
   void latMark(uint32_t evtUs);
   void latReset();
 
   // panels
   struct ProfileRef { char name[Anim::Panel::NAME_N]; int8_t builtin; char file[24]; char map[24]; bool hid; uint8_t nUsb; uint16_t vid[4], pid[4]; };
-  static constexpr int MAX_PANEL_FILES = 12, MAX_PROF = 24;  // files listed from /panels; files + built-ins
+  static constexpr int MAX_PANEL_FILES = 12, MAX_PROF = 28;  // files listed from /panels; files + built-ins
   ProfileRef   _prof[MAX_PROF];                              // disk files first: they win over a built-in with the same name or USB id
   int          _nProf = 0, _selProf = 0, _midiProf = -1, _hidProf = -1;
   bool         _mapPanelHid = false;                         // the panel graph belongs to a HID panel (it only goes away when that kind of panel is replaced)
@@ -178,6 +204,8 @@ private:
   void servoFrame(uint32_t now);
   void writeOutputs();
   bool hasSt(int ch) const { return _robot.ch[ch].tgt == Anim::Tgt::St; }
+  bool hasPca(int ch) const { return _robot.ch[ch].tgt == Anim::Tgt::Pca; }
+  bool stSilent() const { return _noReply >= 6; }          // no bus servo answers: not connected, or no power
   bool teachLocked(int ch) const;                          // joint is limp (torque off, or hand-teach on an armed joint)
   void invalidatePickup();
 
@@ -185,6 +213,8 @@ private:
   void buildProfileList();
   bool loadProfile(int i, bool manual = true);             // manual = chosen by a person (menu / CLI): later hot-plug auto-selection leaves that kind of panel alone
   void autoSelect(int slot);
+  void wiimoteOn();
+  static uint16_t devVid(int slot); static uint16_t devPid(int slot);   // USB devices and the Wiimote
   void defaultMidiPanel();                                 // nanoKONTROL2 when no MIDI profile is active
   // panel files, for the Wi-Fi page.  id = file name ("bcf2000.map") or "b<n>" for built-in n
   void panelId(int i, char* out, size_t n) const;
@@ -231,7 +261,7 @@ private:
 
   // Anim::PanelHost
   void setValue(int ch, int v12) override;
-  void nudge(int ch, int delta12) override;
+  void nudge(int ch, int delta12, int max12) override;
   void setKnob(int ch, int v7) override;
   void toggle(Anim::Act what, int ch) override;
   void armAll() override;
@@ -240,6 +270,9 @@ private:
   void jog(int ms) override;
   void scrub(int v12) override;
   void gain(int permille) override;
+  void gainStep(int d, int floor) override;
+  void smooth(bool on) override;
+  void pattern(Anim::Act what, int ch, int v7) override;
   void limp(bool on) override { if (on != _teach) transport(Anim::Act::Teach); }
 };
 

@@ -4,6 +4,7 @@
 #include "app.h"
 #include "../drivers/persist.h"
 #include "../drivers/servo_bus.h"
+#include "../drivers/wiimote.h"
 #include "../drivers/dxl1_bus.h"
 #include "../drivers/dxl2_bus.h"
 #include "../drivers/rcpwm_bus.h"
@@ -77,14 +78,17 @@ void App::begin() {
 
 void App::tick() {
 #if defined(BOARD_ANIM_PICO2W)
-  animStation.tick();                   // servo output + TRS MIDI, independent of the active screen
+  #define PART(p, call) do { uint32_t t0 = micros(); call; animStation.latPart(AnimStation::p, t0); } while (0)
+  PART(LP_STATION, animStation.tick()); // servo output + TRS MIDI, independent of the active screen
+#else
+  #define PART(p, call) call
 #endif
-  handleInput();
-  updateFeedback();
+  PART(LP_INPUT, handleInput());
+  PART(LP_SERVOTOOLS, updateFeedback());
 #if !defined(BOARD_ANIM_PICO2W)
   if (_app.midi.active) tickMidi();
 #endif
-  tickHostInput();  // always drain host events, even outside MIDI mode
+  PART(LP_USB, tickHostInput());  // always drain host events, even outside MIDI mode
 
   // Lazy persist write — only when something changed, not every frame
   if (_persistDirty) {
@@ -92,8 +96,12 @@ void App::tick() {
     _persistDirty = false;
   }
 
-  render();
-  _midi.tick();
+  PART(LP_DRAW, render());
+#if defined(BOARD_ANIM_PICO2W)
+  if (_app.oledOk && _app.screen == ScreenId::Anim) PART(LP_OLED, animStation.oledPush(_ui));
+#endif
+  PART(LP_MIDI, _midi.tick());
+  #undef PART
 }
 
 // ---------------------------------------------------------------------------
@@ -838,6 +846,11 @@ void App::applyHostValue(UsbHostBinding& b, int16_t rawVal) {
 #endif // !BOARD_ANIM_PICO2W
 
 void App::tickHostInput() {
+#if defined(BOARD_ANIM_PICO2W)
+  { static HostInputEvent we[WiimoteHost::MAX_EV];      // Bluetooth: its own path, the ring buffer below belongs to core 1
+    int k = wiimote.poll(we, WiimoteHost::MAX_EV);
+    for (int i = 0; i < k; ++i) animStation.onHostEvent(we[i]); }
+#endif
   // Update device presence status from host engine
   _app.usbHost.devicePresent = usbHost.hasDevice();
   if (usbHost.hasDevice())

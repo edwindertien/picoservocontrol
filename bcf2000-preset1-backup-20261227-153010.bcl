@@ -1,0 +1,477 @@
+$rev F1
+$preset
+  .name 'pneumatics              '
+  .snapshot off
+  .request off
+  .egroups 4
+  .fkeys on
+  .lock off
+  .init
+$encoder 1
+  .easypar CC 1 9 0 127 absolute
+  .showvalue on
+  .mode 1dot/off
+  .resolution 96 96 96 96
+  .default 71
+$encoder 2
+  .easypar CC 1 10 0 127 absolute
+  .showvalue on
+  .mode 1dot/off
+  .resolution 96 96 96 96
+  .default 10
+$encoder 3
+  .easypar CC 1 30 1 99 absolute
+  .showvalue on
+  .mode 1dot
+  .resolution 96 96 96 96
+  .default 49
+$encoder 4
+  .easypar CC 1 34 1 16 absolute
+  .showvalue on
+  .mode 1dot/off
+  .resolution 24 24 24 24
+  .default 1
+$encoder 5
+  .easypar CC 1 24 0 100 absolute
+  .showvalue on
+  .mode 1dot/off
+  .resolution 96 96 96 96
+  .default 60
+$encoder 6
+  .easypar CC 1 25 0 100 absolute
+  .showvalue on
+  .mode 1dot/off
+  .resolution 96 96 96 96
+  .default 54
+$encoder 7
+  .easypar CC 1 22 0 127 absolute
+  .showvalue on
+  .mode 1dot/off
+  .resolution 96 96 96 96
+  .default 15
+$encoder 8
+  .easypar CC 1 21 0 127 absolute
+  .showvalue on
+  .mode 1dot/off
+  .resolution 96 96 96 96
+  .default 23
+$encoder 9
+  .easypar GS/XG 1 cutoff 0 127
+  .showvalue on
+  .mode cut
+  .resolution 96 96 96 96
+  .default 112
+$encoder 10
+  .easypar GS/XG 1 resonance 0 127
+  .showvalue on
+  .mode spread
+  .resolution 96 96 96 96
+  .default 94
+$encoder 11
+  .easypar GS/XG 1 v-rate 0 127
+  .showvalue on
+  .mode 12dot/off
+  .resolution 96 96 96 96
+  .default 77
+$encoder 12
+  .easypar GS/XG 1 v-depth 0 127
+  .showvalue on
+  .mode 12dot/off
+  .resolution 96 96 96 96
+  .default 41
+$encoder 13
+  .easypar GS/XG 1 v-delay 0 127
+  .showvalue on
+  .mode 12dot/off
+  .resolution 96 96 96 96
+  .default 96
+$encoder 14
+  .easypar GS/XG 1 eg-attack 0 127
+  .showvalue on
+  .mode 1dot
+  .resolution 96 96 96 96
+  .default 113
+$encoder 15
+  .easypar GS/XG 1 eg-decay 0 127
+  .showvalue on
+  .mode 1dot
+  .resolution 96 96 96 96
+  .default 32
+$encoder 16
+  .easypar GS/XG 1 eg-release 0 127
+  .showvalue on
+  .mode 1dot
+  .resolution 96 96 96 96
+  .default 22
+$encoder 17
+  .easypar GS/XG 1 panorama 0 127
+  .showvalue on
+  .mode pan
+  .resolution 96 96 96 96
+  .default 10
+$encoder 18
+  .easypar GS/XG 2 panorama 0 127
+  .showvalue on
+  .mode pan
+  .resolution 96 96 96 96
+  .default 0
+$encoder 19
+  .easypar GS/XG 3 panorama 0 127
+  .showvalue on
+  .mode pan
+  .resolution 96 96 96 96
+  .default 0
+$encoder 20
+  .easypar GS/XG 4 panorama 0 127
+  .showvalue on
+  .mode pan
+  .resolution 96 96 96 96
+  .default 0
+$encoder 21
+  .easypar GS/XG 5 panorama 0 127
+  .showvalue on
+  .mode pan
+  .resolution 96 96 96 96
+  .default 0
+$encoder 22
+  .easypar GS/XG 6 panorama 0 127
+  .showvalue on
+  .mode pan
+  .resolution 96 96 96 96
+  .default 0
+$encoder 23
+  .easypar GS/XG 7 panorama 0 127
+  .showvalue on
+  .mode pan
+  .resolution 96 96 96 96
+  .default 0
+$encoder 24
+  .easypar GS/XG 8 panorama 0 127
+  .showvalue on
+  .mode pan
+  .resolution 96 96 96 96
+  .default 0
+$encoder 25
+  .easypar PC 1 off off
+  .showvalue on
+  .mode 1dot/off
+  .resolution 24 24 24 24
+  .default 0
+$encoder 26
+  .easypar PC 2 off off
+  .showvalue on
+  .mode 1dot/off
+  .resolution 24 24 24 24
+  .default 1
+$encoder 27
+  .easypar PC 3 off off
+  .showvalue on
+  .mode 1dot/off
+  .resolution 24 24 24 24
+  .default 13
+$encoder 28
+  .easypar PC 4 off off
+  .showvalue on
+  .mode 1dot/off
+  .resolution 24 24 24 24
+  .default 7
+$encoder 29
+  .easypar PC 5 off off
+  .showvalue on
+  .mode 1dot/off
+  .resolution 24 24 24 24
+  .default 0
+$encoder 30
+  .easypar PC 6 off off
+  .showvalue on
+  .mode 1dot/off
+  .resolution 24 24 24 24
+  .default 0
+$encoder 31
+  .easypar PC 7 off off
+  .showvalue on
+  .mode 1dot/off
+  .resolution 24 24 24 24
+  .default 0
+$encoder 32
+  .easypar PC 8 off off
+  .showvalue on
+  .mode 1dot/off
+  .resolution 24 24 24 24
+  .default 0
+$button 1
+  .easypar NOTE 1 52 100 toggleoff
+  .showvalue off
+  .default 0
+$button 2
+  .easypar NOTE 2 52 100 toggleoff
+  .showvalue on
+  .default 0
+$button 3
+  .easypar NOTE 3 52 100 toggleoff
+  .showvalue on
+  .default 0
+$button 4
+  .easypar NOTE 4 52 100 toggleoff
+  .showvalue on
+  .default 0
+$button 5
+  .easypar CC 1 26 100 0 toggleon
+  .showvalue on
+  .default 0
+$button 6
+  .easypar CC 1 27 100 0 toggleon
+  .showvalue on
+  .default 100
+$button 7
+  .easypar NOTE 7 52 100 toggleoff
+  .showvalue on
+  .default 0
+$button 8
+  .easypar NOTE 8 52 100 toggleoff
+  .showvalue on
+  .default 0
+$button 9
+  .easypar NOTE 1 60 100 toggleoff
+  .showvalue off
+  .default 0
+$button 10
+  .easypar NOTE 1 61 100 toggleoff
+  .showvalue off
+  .default 0
+$button 11
+  .easypar NOTE 1 62 100 toggleoff
+  .showvalue off
+  .default 0
+$button 12
+  .easypar NOTE 1 63 100 toggleoff
+  .showvalue off
+  .default 0
+$button 13
+  .easypar NOTE 1 64 100 toggleoff
+  .showvalue off
+  .default 0
+$button 14
+  .easypar NOTE 1 65 100 toggleoff
+  .showvalue off
+  .default 0
+$button 15
+  .easypar NOTE 1 66 100 toggleoff
+  .showvalue off
+  .default 0
+$button 16
+  .easypar NOTE 1 67 100 toggleoff
+  .showvalue off
+  .default 0
+$button 17
+  .easypar NOTE 1 68 100 toggleoff
+  .showvalue off
+  .default 0
+$button 18
+  .easypar NOTE 1 69 100 toggleoff
+  .showvalue off
+  .default 0
+$button 19
+  .easypar NOTE 1 70 100 toggleoff
+  .showvalue off
+  .default 0
+$button 20
+  .easypar NOTE 1 71 100 toggleoff
+  .showvalue off
+  .default 0
+$button 21
+  .easypar NOTE 1 72 100 toggleoff
+  .showvalue off
+  .default 0
+$button 22
+  .easypar NOTE 1 73 100 toggleoff
+  .showvalue off
+  .default 0
+$button 23
+  .easypar NOTE 1 74 100 toggleoff
+  .showvalue off
+  .default 0
+$button 24
+  .easypar NOTE 1 75 100 toggleoff
+  .showvalue off
+  .default 0
+$button 25
+  .easypar NOTE 1 76 100 toggleoff
+  .showvalue off
+  .default 0
+$button 26
+  .easypar NOTE 1 77 100 toggleoff
+  .showvalue off
+  .default 0
+$button 27
+  .easypar NOTE 1 78 100 toggleoff
+  .showvalue off
+  .default 0
+$button 28
+  .easypar NOTE 1 79 100 toggleoff
+  .showvalue off
+  .default 0
+$button 29
+  .easypar NOTE 1 80 100 toggleoff
+  .showvalue off
+  .default 0
+$button 30
+  .easypar NOTE 1 81 100 toggleoff
+  .showvalue off
+  .default 0
+$button 31
+  .easypar NOTE 1 82 100 toggleoff
+  .showvalue off
+  .default 0
+$button 32
+  .easypar NOTE 1 83 100 toggleoff
+  .showvalue off
+  .default 0
+$button 33
+  .easypar CC 1 109 1 0 toggleon
+  .showvalue on
+  .default 0
+$button 34
+  .easypar CC 1 110 1 0 toggleon
+  .showvalue on
+  .default 0
+$button 35
+  .easypar NOTE 3 48 100 toggleoff
+  .showvalue off
+  .default 0
+$button 36
+  .easypar NOTE 4 48 100 toggleoff
+  .showvalue off
+  .default 0
+$button 37
+  .easypar NOTE 5 48 100 toggleoff
+  .showvalue off
+  .default 0
+$button 38
+  .easypar CC 1 121 1 0 toggleon
+  .showvalue on
+  .default 0
+$button 39
+  .easypar CC 1 122 1 0 toggleon
+  .showvalue on
+  .default 0
+$button 40
+  .easypar CC 1 23 127 0 toggleoff
+  .showvalue on
+  .default 1
+$button 41
+  .easypar CC 1 101 1 0 toggleon
+  .showvalue on
+  .default 0
+$button 42
+  .easypar CC 1 102 1 0 toggleon
+  .showvalue on
+  .default 0
+$button 43
+  .easypar CC 1 103 1 0 toggleon
+  .showvalue on
+  .default 0
+$button 44
+  .easypar CC 1 104 1 0 toggleon
+  .showvalue on
+  .default 0
+$button 45
+  .easypar CC 1 105 1 0 toggleon
+  .showvalue on
+  .default 0
+$button 46
+  .easypar CC 1 106 1 0 toggleon
+  .showvalue on
+  .default 0
+$button 47
+  .easypar CC 1 107 1 0 toggleon
+  .showvalue on
+  .default 0
+$button 48
+  .easypar CC 1 108 1 0 toggleon
+  .showvalue on
+  .default 0
+$button 49
+  .easypar CC 1 31 1 0 toggleon
+  .showvalue on
+  .default 0
+$button 50
+  .easypar CC 1 32 1 0 toggleon
+  .showvalue on
+  .default 0
+$button 51
+  .easypar CC 1 33 1 0 toggleon
+  .showvalue on
+  .default 0
+$button 52
+  .easypar CC 1 35 1 0 toggleon
+  .showvalue on
+  .default 0
+$button 61
+  .easypar CC 1 64 127 0 toggleoff
+  .showvalue on
+  .default 0
+$fader 1
+  .easypar CC 1 1 0 127 absolute
+  .showvalue on
+  .motor on
+  .override move
+  .keyoverride off
+  .default 2
+$fader 2
+  .easypar CC 1 2 0 127 absolute
+  .showvalue on
+  .motor on
+  .override move
+  .keyoverride off
+  .default 50
+$fader 3
+  .easypar CC 1 3 0 127 absolute
+  .showvalue on
+  .motor on
+  .override move
+  .keyoverride off
+  .default 31
+$fader 4
+  .easypar CC 1 4 0 127 absolute
+  .showvalue off
+  .motor on
+  .override move
+  .keyoverride off
+  .default 1
+$fader 5
+  .easypar CC 1 5 0 127 absolute
+  .showvalue on
+  .motor on
+  .override move
+  .keyoverride off
+  .default 44
+$fader 6
+  .easypar CC 1 6 0 127 absolute
+  .showvalue on
+  .motor on
+  .override move
+  .keyoverride off
+  .default 8
+$fader 7
+  .easypar CC 1 7 0 127 absolute
+  .showvalue on
+  .motor on
+  .override move
+  .keyoverride off
+  .default 46
+$fader 8
+  .easypar CC 1 8 0 127 absolute
+  .showvalue on
+  .motor on
+  .override move
+  .keyoverride off
+  .default 29
+$fader 9
+  .easypar CC 10 7 0 127 absolute
+  .showvalue on
+  .motor off
+  .override move
+  .keyoverride off
+  .default 0
+$end

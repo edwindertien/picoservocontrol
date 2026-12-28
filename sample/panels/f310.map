@@ -1,23 +1,21 @@
-# Logitech F310. Sticks drive joints as VELOCITY (hold = keep moving, release = stop); triggers drive channel 5.
-# Buttons (DirectInput numbering, 0-based): 0 X, 1 A, 2 B, 3 Y, 4 LB, 5 RB, 8 Back, 9 Start; hat = 12 up, 13 right, 14 down, 15 left.
-# XInput mode (C216) has the same stick axes but no analogue triggers, and its button order is UNVERIFIED - check with the monitor.
+# Logitech F310, position control, switch on the back on D (on X it is not a standard HID device), MODE light off (MODE swaps left stick and D-pad).
+# Layout as on the LiteRadio 4.  The graph 'f310-arm' does the work; released sticks = start position (arm collapsed, head in the middle).
+#   left stick   horizontal = pan (ch 1)          vertical = centre: collapsed; up: lift + elbow stretch out (ch 2, 3); down: only the elbow opens, half way
+#   right stick  horizontal = roll (ch 5)         vertical = head tilt (wrist ch 4)
+#   RB (right shoulder button)  hold = beak (gripper ch 6) open, release = closed
+#   D-pad        up / down = gain (servo P) + / - 10 %, down to 30 %
+#   B red = record / stop   X blue = stop   Y yellow = home (arm stays there until a stick or RB is used)   A green = play / stop
+#   Back = loop             Start = torque off / on (hold the arm!)
+# Buttons: 0 X, 1 A, 2 B, 3 Y, 4 LB, 5 RB, 6 LT, 7 RT, 8 Back, 9 Start, 10 / 11 stick press; D-pad 12 up, 13 right, 14 down, 15 left.
 panel,Logitech F310
 kind,hid
-usb,046d,c21d
+map,f310-arm
 usb,046d,c216
-deadzone,3000
-in,axis,0,rate,1,1500            # left stick X   -> ch1 (shoulder pan)
-in,axis,1,rate,2,1500,inv        # left stick Y   -> ch2 (shoulder lift)
-in,axis,3,rate,3,1500,inv        # right stick Y  -> ch3 (elbow)
-in,axis,2,rate,4,1500            # right stick X  -> ch4 (wrist)
-in,axis,5,rate,5,1200,uni        # right trigger  -> ch5 up
-in,axis,4,rate,5,1200,uni,inv    # left trigger   -> ch5 down
+in,btn,2,rectoggle
+in,btn,0,stop
+in,btn,3,home
 in,btn,1,playtoggle
-in,btn,2,stop
-in,btn,3,rectoggle
-in,btn,0,teach
-in,btn,4,stepb
-in,btn,5,stepf
-in,btn,8,home
-in,btn,9,armall
-in,btn,13,arm,6                  # hat right = toggle arm of ch6 (gripper)
+in,btn,12,gainstep,-,100
+in,btn,14,gainstep,-,-100,300
+in,btn,8,loop
+in,btn,9,torque

@@ -26,6 +26,9 @@ const {chromium}=require('playwright');const fs=require('fs');
   N('sc','fx.scale',{gain:-1.2,offset:.8,clamp:'on'}),N('lp','fx.lowpass',{tau:150}),N('fa','map.fan',{ga:.9,oa:.05,gb:-.5,ob:.8,gc:.3,oc:.1}),
   N('o9','out.ch',{ch:9}),N('o10','out.ch',{ch:10,min:500,max:3500}),N('o11','out.ch',{ch:11}),N('o12','out.ch',{ch:12}),N('o13','out.ch',{ch:13}),N('o14','out.ch',{ch:14}),N('o15','out.ch',{ch:15}),N('o16','out.ch',{ch:16})],
   wires:[['k1.out','sc.in'],['sc.out','o9.in'],['k2.out','lp.in'],['lp.out','o10.in'],['lf.out','o11.in'],['br.out','o12.in'],['k1.out','fa.in'],['fa.a','o13.in'],['fa.b','o14.in'],['fa.c','o15.in'],['lp.out','o16.in']]};
+ graphs.hold={format:'anim-mapping',version:1,nodes:[
+  N('k1','in.knob',{value:.3}),N('k2','in.knob',{value:.6}),N('h1','fx.hold',{start:.2,fade:.3}),N('h2','fx.hold',{fade:.02}),N('h3','fx.hold',{}),N('o1','out.ch',{ch:1}),N('o2','out.ch',{ch:2}),N('o3','out.ch',{ch:3})],
+  wires:[['k1.out','h1.in'],['k2.out','h1.on'],['h1.out','o1.in'],['k2.out','h2.in'],['k1.out','h2.on'],['h2.out','o2.in'],['k1.out','h3.in'],['h3.out','o3.in']]};
  let lcg=12345;const rnd=()=>{lcg=(Math.imul(lcg,1103515245)+12345)>>>0;return (lcg>>>8)/16777216;};
  for(const [name,g] of Object.entries(graphs)){
    const ins=g.nodes.filter(n=>n.type==='in.knob'||n.type==='in.chan').map(n=>n.id);const sched=[];

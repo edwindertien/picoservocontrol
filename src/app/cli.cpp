@@ -7,6 +7,7 @@
 #include "../drivers/servo_bus.h"
 #include "../drivers/midi_engine.h"
 #include "../drivers/usb_host_engine.h"
+#include "../drivers/wiimote.h"
 #include "../drivers/oled_ui.h"
 #if defined(BOARD_ANIM_PICO2W)
   #include "../anim/anim_station.h"
@@ -42,6 +43,7 @@ const Cli::Cmd Cli::CMDS[] = {
   { "midi",    &Cli::cmdMidi,      "midi mon [on|off] | in <st> <d1> [d2] | out <st> <d1> [d2]",
                                    "live monitor of every MIDI / HID event; inject a message as if it came from the panel; send one to the panel (LED test)" },
   { "usb",     &Cli::cmdUsb,       "usb",                                "USB host devices and MIDI ports" },
+  { "wii",     &Cli::cmdWii,       "wii [connect|off]",                  "Wiimote over Bluetooth: 'connect' searches for 30 s, hold 1 + 2 on the Wiimote meanwhile; no argument = state, battery, stick and tilt" },
   { "panel",   &Cli::cmdPanel,     "panel list | use <n|name> | show | check <n|name> | init | reload",
                                    "controller profiles (built-in and /panels/*.map on the disk)" },
   { "robot",   &Cli::cmdRobot,     "robot | preset <n|name> | range [auto|full] | set <ch> <st|pca|off> [id [lo hi [inv]]] | save | cfg",
@@ -50,17 +52,18 @@ const Cli::Cmd Cli::CMDS[] = {
   { "play",    &Cli::cmdTransport, "play",                               "start playback from the playhead" },
   { "rec",     &Cli::cmdTransport, "rec",                                "record (arms all joints first when the robot preset says so)" },
   { "stop",    &Cli::cmdTransport, "stop",                               "stop; on a stopped station: rewind" },
-  { "home",    &Cli::cmdTransport, "home",                               "rewind to 0 and return to live control" },
+  { "home",    &Cli::cmdTransport, "home",                               "stop, rewind and move the servos slowly to the default position" },
   { "loop",    &Cli::cmdTransport, "loop [on|off]",                      "loop playback" },
   { "teach",   &Cli::cmdTransport, "teach [on|off]",                     "hand-guiding (off at start): ON arms the ST3215 joints and releases them (limp) so you can move them by hand and the panel follows; recording keeps them limp. Disarm a joint to keep it stiff" },
-  { "torque",  &Cli::cmdTransport, "torque [on|off]",                    "servo torque of all ST3215 joints: OFF releases every joint (the arm drops!) and stops playback; ON holds the pose they are in" },
+  { "torque",  &Cli::cmdTransport, "torque [on|off]",                    "all servos: OFF releases every joint (the arm drops!) and stops playback; ON: ST3215 hold the pose they are in, RC servos jump back to their last position" },
   { "step",    &Cli::cmdTransport, "step f|b [ms]",                      "move the playhead (default 100 ms)" },
   { "seek",    &Cli::cmdTransport, "seek <ms>",                          "playhead to an absolute time" },
   { "arm",     &Cli::cmdChannel,   "arm <ch|all> [on|off]",              "arm channel(s) for recording" },
   { "mute",    &Cli::cmdChannel,   "mute <ch|all> [on|off]",             "mute channel(s)" },
   { "solo",    &Cli::cmdChannel,   "solo <ch|all> [on|off]",             "solo channel(s)" },
   { "set",     &Cli::cmdSet,       "set <ch> <0..4095>",                 "set a live value (ignores the panel take-over window)" },
-  { "gain",    &Cli::cmdGain,      "gain [0..100]",                      "master gain = servo torque limit in percent (ST3215)" },
+  { "gain",    &Cli::cmdGain,      "gain [0..100]",                      "master gain = P gain of the servos in percent of each joint's maximum (ST3215)" },
+  { "smooth",  &Cli::cmdSmooth,    "smooth [on|off] | match <50..400>|off | acc <0..254>", "smoothing switch: servo speed = speed of the movement x match %, servo acceleration (not stored)" },
   { "map",     &Cli::cmdMap,       "map | list | ls | load <name> | save <name> | demo | on | off | show | set <id> <0..1> | param <id> <key> <v> | info | put <n> | get | watch on [hz]|off",
                                    "mapping graph from the editor (/maps/*.json on the disk: SD card or flash; /maps/default.json loads at boot)" },
   { "wifi",    &Cli::cmdWifi,      "wifi [on|off|status] | config | ssid <name> | pass <password> | mode ap|join | auto on|off | scan | reload",
@@ -71,7 +74,7 @@ const Cli::Cmd Cli::CMDS[] = {
   { "fb",      &Cli::cmdFb,        "fb [on|off]",                        "MIDI feedback to the panel (LED rings / buttons / faders follow the robot); no argument = show state" },
   { "lat",     &Cli::cmdLat,       "lat on|off|reset|show",              "timing probe: panel event -> servo write (USB, loop wait, frame wait, bus time), loop stalls, frame jitter" },
   { "take",    &Cli::cmdTake,      "take list | load <n|name> | save | new | rm <n|name> | info", "takes on the disk (SD card or flash)" },
-  { "st",      &Cli::cmdSt,        "st ping <id> | scan [lo hi] | autobaud [lo hi] | raw [id] | tx [id] | rx | scope [id] | speed | read <id> | torque <id> on|off | pos <id> <0..4095> [spd [acc]] | baud [n] | reg <id> <addr>",
+  { "st",      &Cli::cmdSt,        "st ping <id> | scan [lo hi] | autobaud [lo hi] | raw [id] | tx [id] | rx | scope [id] | speed | read <id> | torque <id> on|off | pos <id> <0..4095> [spd [acc]] | baud [n] | reg <id> <addr> | tune <id> [p|d|i|min|dead <n>]... | factory | save",
                                    "ST3215 bus tools; 'raw' is the wiring probe (tests both EN polarities and shows the bytes on the wire)" },
   { "sd",      &Cli::cmdSd,        "sd info | ls [path] | cat <path>",   "files on the selected disk (SD card or flash, see 'disk')" },
   { "diag",    &Cli::cmdDiag,      "diag i2c|enc|de|dxl2 ping|dxl2 bcast|dxl2 bauds|dxl2 wiz|dxl1 ping|dxl1 raw|sc09",
@@ -262,6 +265,14 @@ void Cli::cmdUsb(int, char**) {
   Serial.printf("device side (to PC): USB-MIDI %s\n", midiEngine.isMounted() ? "mounted" : "not mounted");
 }
 
+void Cli::cmdWii(int argc, char** argv) {
+  if (argc < 2) { wiimote.print(); return; }
+  if (!WiimoteHost::BUILT) { wiimote.print(); return; }
+  if (!strcasecmp(argv[1], "connect")) Serial.println(wiimote.connect() ? F("searching for 30 s: hold 1 + 2 on the Wiimote") : F("already busy or connected ('wii')"));
+  else if (!strcasecmp(argv[1], "off")) { wiimote.stop(); Serial.println(F("off")); }
+  else usage("wii [connect|off]");
+}
+
 // ------------------------------------------------------------------ panel --
 #if defined(BOARD_ANIM_PICO2W)
 int Cli::findProfile(AnimStation& a, const char* key) {
@@ -355,18 +366,20 @@ void Cli::cmdRobot(int argc, char** argv) {
     if (argc >= 5 && parseNum(argv[4], id)) k.id = (uint8_t)id;
     if (argc >= 7 && parseNum(argv[5], lo) && parseNum(argv[6], hi)) { k.lo = (uint16_t)lo; k.hi = (uint16_t)hi; }
     if (argc >= 8) k.inv = isOn(argv[7]) || !strcasecmp(argv[7], "inv");
-    a._torque[ch - 1] = -1; a._gainSent[ch - 1] = -1; a._pk[ch - 1] = k.tgt == Tgt::St;
+    a._torque[ch - 1] = -1; a._gainSent[ch - 1] = a._pSent[ch - 1] = -1; a._pk[ch - 1] = k.tgt == Tgt::St;
     Serial.println(F("set (not saved yet: 'robot save')"));
   }
   else if (!strcasecmp(argv[1], "save")) {
-    static char buf[512]; int n = snprintf(buf, sizeof buf, "preset,%s\nstart", robotPresetFile(a._robotIdx));
+    static char buf[768]; int n = snprintf(buf, sizeof buf, "preset,%s\nstart", robotPresetFile(a._robotIdx));
     for (int c = 0; c < CH; ++c) n += snprintf(buf + n, sizeof buf - n, ",%u", a._robot.start[c]);
+    n += snprintf(buf + n, sizeof buf - n, "\npmax");
+    for (int c = 0; c < CH; ++c) n += snprintf(buf + n, sizeof buf - n, ",%u", a._robot.pmax[c]);
     n += snprintf(buf + n, sizeof buf - n, "\n");
     for (int c = 0; c < CH && n < (int)sizeof buf - 48; ++c) { const ChanCfg& k = a._robot.ch[c]; n += snprintf(buf + n, sizeof buf - n, "ch,%d,%s,%u,%u,%u,%d\n", c + 1, k.tgt == Tgt::St ? "st" : k.tgt == Tgt::Pca ? "pca" : k.tgt == Tgt::Crsf ? "crsf" : "off", k.id, k.lo, k.hi, k.inv ? 1 : 0); }
     if (a._store.writeText("/anim/robot.cfg", buf)) Serial.printf("saved /anim/robot.cfg (%s)\n", a._store.diskName()); else Serial.printf("write failed: %s\n", a._store.lastError());
   }
   else if (!strcasecmp(argv[1], "cfg")) {
-    static char buf[512]; size_t n;
+    static char buf[768]; size_t n;
     if (a._store.readText("/anim/robot.cfg", buf, sizeof buf, n)) { Serial.write((const uint8_t*)buf, n); Serial.println(); } else Serial.println(F("(no /anim/robot.cfg)"));
   }
   else usage("robot | preset <n|name> | range [auto|full] | set <ch> <st|pca|off> [id [lo hi [inv]]] | save | cfg");
@@ -441,10 +454,29 @@ void Cli::cmdSet(int argc, char** argv) {
 #endif
 }
 
+void Cli::cmdSmooth(int argc, char** argv) {
+#if defined(BOARD_ANIM_PICO2W)
+  AnimStation& a = animStation; long v = 0; bool bad = false;
+  if (argc == 2) { if (!strcasecmp(argv[1], "on")) a.smooth(true); else if (!strcasecmp(argv[1], "off")) a.smooth(false); else bad = true; }
+  else if (argc >= 3 && !strcasecmp(argv[1], "match")) {
+    if (!strcasecmp(argv[2], "off")) a._smMatch = false; else if (parseNum(argv[2], v) && v >= 50 && v <= 400) { a._smMatch = true; a._smPct = (int)v; } else bad = true; }
+  else if (argc >= 3 && !strcasecmp(argv[1], "acc")) { if (parseNum(argv[2], v) && v >= 0 && v <= 254) a._smAcc = (uint8_t)v; else bad = true; }
+  else if (argc > 1) bad = true;
+  if (bad) { usage("smooth [on|off] | match <50..400>|off | acc <0..254>"); return; }
+  Serial.printf("smooth %s   match ", a._smooth ? "on" : "off");
+  if (a._smMatch) Serial.printf("%d%%", a._smPct); else Serial.print(F("off"));
+  Serial.printf("   acc %u\n", a._smAcc);
+#else
+  Serial.println(F("not available in this build"));
+#endif
+}
+
 void Cli::cmdGain(int argc, char** argv) {
 #if defined(BOARD_ANIM_PICO2W)
   if (argc >= 2) { long p; if (!parseNum(argv[1], p) || p < 0 || p > 100) { usage("gain [0..100]"); return; } animStation.gain((int)p * 10); }
-  Serial.printf("gain %d%% (torque limit %d / 1000)\n", (animStation._gain + 5) / 10, animStation._gain);
+  { AnimStation& a = animStation; Serial.printf("gain %d%%   P per joint (running/max):", (a._gain + 5) / 10);
+    for (int c = 0; c < CH; ++c) if (a._robot.ch[c].tgt == Tgt::St) Serial.printf("  %d/%d", gainToP(a._robot, c, a._gain), a._robot.pmax[c]);
+    Serial.printf("   torque limit %d%%\n", gainToLimit(a._gain) / 10); }
 #else
   Serial.println(F("not available in this build"));
 #endif
@@ -642,6 +674,8 @@ void Cli::cmdLat(int argc, char** argv) {
   Serial.println(F("loop health:"));
   latLine("station tick() interval", a._latLoop.n, a._latLoop.mn, a._latLoop.mx, a._latLoop.sum);
   latLine("frame period", a._latPeriod.n, a._latPeriod.mn, a._latPeriod.mx, a._latPeriod.sum);
+  static const char* partName[AnimStation::LP_N] = { "  station + servos", "  encoder / buttons", "  servo tools", "  USB input", "  draw screen", "  send to OLED", "  MIDI out", "  command line" };
+  for (int i = 0; i < AnimStation::LP_N; ++i) latLine(partName[i], a._latPart[i].n, a._latPart[i].mn, a._latPart[i].mx, a._latPart[i].sum);
   static const char* binName[6] = { "<5", "<10", "<20", "<30", "<50", ">=50" };
   Serial.print(F("total latency distribution (ms):"));
   for (int i = 0; i < 6; ++i) Serial.printf("  %s:%lu", binName[i], (unsigned long)a._latBin[i]);
@@ -680,7 +714,7 @@ void Cli::cmdTake(int argc, char** argv) {
 
 // ------------------------------------------------------------------ ST3215 --
 void Cli::cmdSt(int argc, char** argv) {
-  NEED(2, "st ping <id> | scan [lo hi] | autobaud [lo hi] | raw [id] | tx [id] | rx | scope [id] | speed | read <id> | torque <id> on|off | pos <id> <0..4095> [spd [acc]] | baud [n] | reg <id> <addr>");
+  NEED(2, "st ping <id> | scan [lo hi] | autobaud [lo hi] | raw [id] | tx [id] | rx | scope [id] | speed | read <id> | torque <id> on|off | pos <id> <0..4095> [spd [acc]] | baud [n] | reg <id> <addr> | tune <id> [p|d|i|min|dead <n>]... | factory | save");
   long id = 0, v;
   if (!strcasecmp(argv[1], "ping")) {
     NEED(3, "st ping <id>"); if (!parseNum(argv[2], id)) { usage("st ping <id>"); return; }
@@ -732,7 +766,48 @@ void Cli::cmdSt(int argc, char** argv) {
     NEED(4, "st reg <id> <addr>"); long r; if (!parseNum(argv[2], id) || !parseNum(argv[3], r)) { usage("st reg <id> <addr>"); return; }
     Serial.printf("reg %ld = %d\n", r, st3215Bus.rawReadByte((uint8_t)id, (uint8_t)r));
   }
-  else usage("st ping|scan|autobaud|raw|tx|read|torque|pos|baud|reg ...");
+  else if (!strcasecmp(argv[1], "tune")) {                 // position loop of the servo itself, adjustable while the arm runs
+    static const char* U = "st tune <id> [p <4..50>] [d <0..64>] [i <0..10>] [min <0..60>] [dead <0..8>] | factory | save";
+    struct P { const char* name; uint8_t reg, lo, hi, def; };
+    static const P T[] = { {"p", 21, 4, 50, 32}, {"d", 22, 0, 64, 32}, {"i", 23, 0, 10, 0}, {"min", 24, 0, 60, 16}, {"dead", 26, 0, 8, 1} };
+    constexpr int NT = 5;
+    if (argc < 3 || !parseNum(argv[2], id) || id < 1 || id > 253 || st3215Bus.getScsMode()) { usage(U); return; }
+    const uint8_t sid = (uint8_t)id; int want[NT]; for (int& w : want) w = -1;
+    const bool save = argc == 4 && !strcasecmp(argv[3], "save"), factory = argc == 4 && !strcasecmp(argv[3], "factory");
+    if (factory) for (int k = 0; k < NT; ++k) want[k] = T[k].def;
+    else if (save) for (int k = 0; k < NT; ++k) {           // keep what is running now; refuse a value that could not be read
+      want[k] = st3215Bus.rawReadByte(sid, T[k].reg);
+      if (want[k] < T[k].lo || want[k] > T[k].hi) { Serial.printf("%s reads %d: not saved\n", T[k].name, want[k]); return; }
+    }
+    else for (int i = 3; i < argc; i += 2) {
+      int k = 0; while (k < NT && strcasecmp(argv[i], T[k].name)) ++k;
+      if (k == NT || i + 1 >= argc || !parseNum(argv[i + 1], v) || v < T[k].lo || v > T[k].hi) { usage(U); return; }
+      want[k] = (int)v;
+    }
+#if defined(BOARD_ANIM_PICO2W)
+    int own = -1; for (int c = 0; c < CH; ++c) if (animStation._robot.ch[c].tgt == Tgt::St && animStation._robot.ch[c].id == sid) own = c;
+    if (own >= 0 && save) want[0] = animStation._robot.pmax[own];          // not the value the gain slider has made of it
+    if (own >= 0 && want[0] >= 0) { animStation._robot.pmax[own] = (uint8_t)want[0]; animStation._pSent[own] = -1; }
+#endif
+    bool any = false, ok = true; for (int w : want) any |= w >= 0;
+    if (any) {
+      const uint8_t lock = save ? 0 : 1;                    // locked: the servo uses the value but forgets it when the power goes off
+      st3215Bus.rawWriteByte(sid, 55, lock);
+      if (st3215Bus.rawReadByte(sid, 55) != lock) { st3215Bus.rawWriteByte(sid, 55, 1); Serial.println(F("no answer: nothing changed")); return; }
+      for (int k = 0; k < NT; ++k) if (want[k] >= 0) {
+        st3215Bus.rawWriteByte(sid, T[k].reg, (uint8_t)want[k]); if (save) delay(10);
+        if (T[k].reg == 26) { st3215Bus.rawWriteByte(sid, 27, (uint8_t)want[k]); if (save) delay(10); }      // same dead zone in both directions
+        ok &= st3215Bus.rawReadByte(sid, T[k].reg) == want[k];
+      }
+      if (save) { st3215Bus.rawWriteByte(sid, 55, 1); ok &= st3215Bus.rawReadByte(sid, 55) == 1; }
+    }
+    Serial.printf("servo %ld:", id); for (const P& t : T) Serial.printf("  %s %d", t.name, st3215Bus.rawReadByte(sid, t.reg));
+    Serial.println(!any ? "" : !ok ? "   NOT all accepted" : save ? "   saved in the servo" : "   until power off ('save' keeps it)");
+#if defined(BOARD_ANIM_PICO2W)
+    if (own >= 0) Serial.printf("the gain control sets p on this joint: %d%% of max %d%s\n", (animStation._gain + 5) / 10, animStation._robot.pmax[own], want[0] >= 0 ? "   ('robot save' keeps the max)" : "");
+#endif
+  }
+  else usage("st ping|scan|autobaud|raw|tx|read|torque|pos|baud|reg|tune ...");
 }
 
 // ------------------------------------------------------------------ SD --

@@ -26,10 +26,11 @@ The firmware grew out of the *Servo Tester* (ST3215 · SC09 · Dynamixel · RC P
 | Mapping graphs: blocks sent to and received from the device over the live link | **Tested** |
 | The new SO-ARM example graphs driving the real arm (reach/IK, alive) | Not yet reported (they load on the device loader in the PC emulator) |
 | Saving / loading mappings on the SD card (positions included), `default.json` at start-up (standalone) | **Tested on hardware**, works |
-| BetaFPV radio as position controller (sticks, switches, panel graph `betafpv-arm`), editing it over Wi-Fi | **Tested on hardware**, works |
+| BetaFPV LiteRadio 4 as position controller (sticks, switches, panel graph `literadio4-arm`), editing it over Wi-Fi | **Tested on hardware**, works |
 | New menu structure (station menu as home screen, boot splash), Wi-Fi join / reconnect with progress bar | Delivered; only partly reported back |
 | SpaceMouse as direct end-effector position (IK graph `spacemouse-ik`) | Delivered, not yet reported back |
-| Other control panels (nanoKONTROL2, MIDImix, F310 gamepad) | Not tested |
+| Korg nanoKONTROL2 | Works (CC mode, LED mode External) |
+| Other control panels (MIDImix, F310 gamepad) | Not tested |
 | Other robots (RC8 / RC16 on the PCA9685) | Not tested |
 | CRSF / ELRS output and link view | Not tested (needs the radio hardware) |
 | USB disk mode (SD card as a drive on the PC) | Delivered, not yet reported back |
@@ -121,7 +122,7 @@ The main menu doubles as a status overview:
 | Row | Opens |
 |---|---|
 | **Takes (n)** | the take list (below) |
-| **Input <panel>** | *Panel* (pick-list of all profiles, built in and from the disk) and the *MIDI/HID monitor* (turn the knob: MIDI view, HID view, event log; click = back) |
+| **Input <panel>** | *Panel* (pick-list of all profiles, built in and from the disk), the *MIDI/HID monitor* (turn the knob: MIDI view, HID view, event log; click = back) and *Wiimote* (4.7) |
 | **Map <source>** | the mapping layer: graph on/off, where it came from (none / disk / Wi-Fi / serial / panel), *Load from disk* (pick-list of `/maps/*.json` plus the built-in graphs) |
 | **Out <robot>** | *Robot* (pick-list of presets, only while stopped) and the CRSF *Link view* |
 | **Wi-Fi <ip>** | Wi-Fi status and control (3.3) |
@@ -167,21 +168,23 @@ Limits of the flash disk:
 
 ## 4. Control panels
 
-The station reads a *profile* for each controller. Eleven are built in; more can be dropped into `/panels/*.map` (a file on the disk wins over a built-in profile with the same name or USB id; delete the file to get the built-in back). A MIDI panel and one HID panel (gamepad, radio, SpaceMouse) can be active at the same time. A panel you pick by hand stays selected; hot-plugging another device does not take it over.
+The station reads a *profile* for each controller. Thirteen are built in; more can be dropped into `/panels/*.map` (a file on the disk wins over a built-in profile with the same name or USB id; delete the file to get the built-in back). A MIDI panel and one HID panel (gamepad, radio, SpaceMouse, Wiimote) can be active at the same time. A panel you pick by hand stays selected; hot-plugging another device does not take it over.
 
 | Panel | Profile | State |
 |---|---|---|
 | **Behringer X-Touch Mini** | X-Touch Mini | **tested** |
-| **BetaFPV radio (USB joystick)** | BetaFPV radio joystick: position control, graph `betafpv-arm` | **tested** |
-| BetaFPV radio, speed mode | BetaFPV speed: sticks drive joint speed | untested |
+| **BetaFPV LiteRadio 4 (USB joystick)** | LiteRadio 4: position control, graph `literadio4-arm` (4.3) | tested; full joint range (new) untested |
+| LiteRadio 4, speed mode | LiteRadio 4 speed: sticks drive joint speed | untested |
 | 3Dconnexion SpaceMouse | SpaceMouse IK: hand position, graph `spacemouse-ik` | untested |
 | SpaceMouse, speed mode | SpaceMouse speed | untested |
-| Korg nanoKONTROL2 | Korg nanoKONTROL2 (default at start) | untested here |
-| Akai MIDImix | Akai MIDImix | untested |
+| Korg nanoKONTROL2 | Korg nanoKONTROL2 (default at start), layout of the Studio, CC mode with external LEDs (4.6) | **tested**, works |
+| Akai MIDImix | Akai MIDImix: a pattern generator per channel (4.8) | new, untested; numbers not checked on a real unit |
 | Behringer X-Touch Compact | X-Touch Compact (4.4) | tested with the SO-ARM: controls, layer switch at start, button LEDs, motor faders |
 | Behringer BCF2000 | BCF2000 (own preset, USB mode U-1) (4.4) | tested with the SO-ARM: faders, recording, playback |
-| Korg nanoKONTROL Studio | template | untested |
-| Logitech F310 gamepad | Logitech F310 | untested |
+| Korg nanoKONTROL Studio (assignable mode) | Korg nanoKONTROL Studio (4.6) | layout chosen on the real panel; part of the numbers not checked |
+| Logitech F310 gamepad (switch on the back on **D**) | Logitech F310: position control, graph `f310-arm` (4.5) | new layout, untested |
+| F310, speed mode | Logitech F310 speed: sticks drive joint speed (4.5) | untested |
+| Nintendo Wiimote with Nunchuk, over Bluetooth | Wiimote + Nunchuk: position control, graph `wiimote-arm` (4.7) | works (user's Wiimote) |
 
 A profile can name a **panel graph** (`map,<name>` line): selecting the panel then loads `/maps/<name>.json` from the disk, or the built-in copy if the disk has none, and runs it. A panel of the same kind (MIDI or HID) without a graph switches the panel graph off again (1:1).
 
@@ -191,7 +194,7 @@ A profile can name a **panel graph** (`map,<name>` line): selecting the panel th
 
 * Use **Standard mode** and **layer A**. Encoder *n* is channel *n* (CC *n*, absolute); the ring shows the robot's position.
 * The top button row arms a channel for recording; its LED shows the armed state. The bottom row is the transport: Home, Teach, Step back, Step forward, Loop, Stop, Play/Pause, Rec.
-* The fader is the **master gain**: the torque limit of the servos, active in every state.
+* The fader is the **master gain**: how stiffly the servos hold their position (P gain), active in every state ([11.3](#113-robot-configuration-animrobotcfg)).
 * The panel listens on MIDI channel 11 for its LEDs (verified); this is already in the profile.
 * **Layer B** (channels 9–16) is in the profile with assumed numbers and no LED feedback. Check it with the MIDI monitor before relying on it.
 
@@ -200,21 +203,24 @@ A profile can name a **panel graph** (`map,<name>` line): selecting the panel th
 Open **MIDI/HID monitor** (or type `midi mon on` on the serial console), move the control, and read its type and number. The monitor has three views (turn the knob):
 
 * **MIDI**: a bar per fader / knob and a box per button, in the order of the active profile (relative encoders show the channel they move); without a profile every CC and note that came in. The top line shows the last message (`CC7 64`, `N36 on`).
-* **HID**: the BetaFPV radio as two sticks plus bars for SA/SB/SC; other devices (SpaceMouse, gamepad) as bars around the centre; the buttons as a grid.
+* **HID**: the LiteRadio as two sticks plus bars for SA/SB/SC; other devices (SpaceMouse, gamepad) as bars around the centre; the buttons as a grid.
 * **Log**: the last three raw events.
 
 HID axes are only passed on when they change by more than a small dead-band (`AXIS_DEADBAND` in `usb_host_engine.cpp`); the radio itself repeats all axes about 100 times a second. Then copy a profile from `sample/panels/` to `/panels/yours.map` and edit. The syntax is in [section 11.4](#114-control-panel-profile-map). Check it with `panel check <name>` and activate it with `panel use <name>`.
 
 **From the browser:** the Wi-Fi page has a **Control panels** button: pick a profile, edit the text (or open a `.map` file from the computer), give it a file name and *Save on station*. It goes to `/panels` on the selected disk (SD card or flash) and takes effect at once if that panel is in use or plugged in. The line below the text shows the USB id of what is plugged in, ready to paste. With the flash as disk, unplug the panel before saving (3.4); the text stays in the browser meanwhile. This button is not in the PC tool (MapStudio over USB serial).
 
-### 4.3 BetaFPV radio (position mode)
+### 4.3 BetaFPV LiteRadio 4 (position mode)
 
 Modelled on the desk-light robot: the sticks give *positions*, not speeds.
 
 * **Right stick**: head. Left/right = roll (channel 5), up/down = wrist tilt (channel 4).
-* **Left stick**: left/right = pan (channel 1). Up/down = lift and elbow together (channels 2 and 3): fully down the arm is collapsed, fully up both joints extend (the elbow runs the opposite way).
-* **SC** (3-way, USB axis 4): gripper, closed / half / open. **SA** (2-way, axis 6): up = servos off (limp). **SB** (3-way, axis 5): torque limit 30 / 65 / 100 %. SD is free.
+* **Left stick**: left/right = pan (channel 1). Up/down = lift and elbow together (channels 2 and 3): fully down the arm is collapsed (the start position), fully up it is stretched out forward (the elbow runs the opposite way). Both joints use the full range between their servo limits.
+* **SC** (3-way, USB axis 4): gripper, closed / half / open; open is limited to half the servo range (`max` 2048 in the *gripper* output block). **SA** (2-way, axis 6): up = servos off (limp). **SB** (3-way, axis 5): gain (stiffness) 30 / 65 / 100 %. **SD** (2-way, axis 7): follow-through on / off.
+* **Start pose** 64, 0, 127, 64, 64, 0: left stick fully down, the other sticks centred, SC closed. The graph starts there until the radio reports; after that the arm goes to wherever the sticks are.
 * The USB axis numbers are those observed on one radio; if switches are mixed up on yours, swap the numbers in the profile (`in,axis,…`) or in the graph's panel-control blocks.
+* **SD on = follow-through**, the animator's trick: the arm swings past its target and settles (overshoot about 25 % of a quick move, 1.2 Hz), and the head (wrist tilt) drags behind the body and flicks after it. The gripper stays direct. Close to the end of a joint's range there is no room to overshoot. To tune it, open the graph in the editor: *Follow-through, switchable* blocks (`freq` lower = heavier, `zeta` lower = more swinging) and the first *Blend* block after the lift (`ga`/`gb` ∓0.35 = how much the head drags; swap the signs to turn the drag around). SD also matches the servo speed to the movement and raises the servo acceleration, so the servos can follow the spring; on the console: `smooth match 150`, `smooth match off`, `smooth acc 150` (not stored).
+* **Extra graph `literadio4-body`** (`map load literadio4-body`): SD chooses what the left stick does. Off = reach out and fold in, as usual. On = both joints turn the same way: up = rear up, down = bow. It fades in one second; there is no stick smoothing in this graph. `map load literadio4-arm` goes back.
 * To change the gripper range or the lowest arm pose, open the graph in the editor (7.3): *gripper* output block `min`/`max`, and the *lift* / *elbow* Scale blocks (`gain`, `offset`).
 
 ### 4.4 X-Touch Compact and BCF2000
@@ -223,7 +229,7 @@ Modelled on the desk-light robot: the sticks give *positions*, not speeds.
 
 ![BCF2000 mapping](docs/images/panel-bcf2000.svg)
 
-The drawings (this one and the X-Touch Mini in 4.1) are made from the profiles in `sample/panels`: run `python3 tools/mkpanels.py` after changing one.
+The drawings (these, the X-Touch Mini in 4.1, the Korg panels in 4.6, the Wiimote in 4.7 and the MIDImix in 4.8) are made from the profiles in `sample/panels`: run `python3 tools/mkpanels.py` after changing one.
 
 | | X-Touch Compact (standard mode, layer A) | BCF2000 (preset `tools/bcf2000_preset.bcl`) |
 |---|---|---|
@@ -246,6 +252,141 @@ The drawings (this one and the X-Touch Mini in 4.1) are made from the profiles i
 * BCF2000: the buttons latch in this preset: 127 on one press, 0 on the next. The station counts every message as a press (`,tog`), keeps the real state itself and sends it back to the LED. The LED of the Home button is on while the arm moves to its default position.
 * **Home** (BCF2000, X-Touch Mini, Stop on a stopped X-Touch Compact, or `home` on the console) stops, saves, rewinds the take and moves the SO-ARM slowly to its default position ([11.3](#113-robot-configuration-animrobotcfg)) with at most 50 % gain; the gain setting itself does not change and comes back within a second after arriving. Stop, Play, Rec or torque off ends the move; a control that takes a joint over ends it for that joint. With torque off or Teach on it only rewinds.
 
+### 4.5 Logitech F310 gamepad
+
+Set the switch on the back to **D** and keep the MODE light off (MODE swaps the left stick and the D-pad). On **X** the gamepad is not a standard HID device; the display then says *F310: switch to D*.
+
+**Logitech F310** (position control) is the profile that is found automatically. The sticks move the same joints as on the LiteRadio 4 (4.3) and give *positions*:
+
+| Control | SO-ARM |
+|---|---|
+| Left stick | left/right = pan (channel 1); centre = arm collapsed; up = lift and elbow together (channels 2 and 3), fully up stretched out; down = only the elbow opens, fully down half way |
+| Right stick | left/right = roll (channel 5), up/down = head tilt (channel 4) |
+| RB (right shoulder button) | hold = beak (gripper, channel 6) open, release = closed |
+| D-pad up / down | gain 10 % up / down, not lower than 30 % |
+| B (red), X (blue), Y (yellow), A (green) | record / stop, stop, home, play / stop |
+| Back, Start | loop, torque off / on (**hold the arm, it drops**) |
+
+* The sticks spring back: **released sticks = start pose**, arm collapsed.
+* Stick down stops the elbow half way (forearm about upright): further on the arm would lie out behind its base. To change that, set `gb` of the *Blend* block before the elbow in the graph `f310-arm` (−0.5 = half, −1 = all the way).
+* **Home** moves the arm slowly to its start position, and it stays there until you move a stick (more than about 12 %) or press RB. The arm then goes to where the sticks point in 0.8 s. This works for every HID panel that brings its own graph.
+* To change ranges or directions, edit the graph `f310-arm` (7.5b).
+
+**Logitech F310 speed** has to be picked by hand (Input > Panel). The sticks set the speed: hold to keep moving, let go and the arm stays there.
+
+| Control | SO-ARM |
+|---|---|
+| Left stick | left/right = pan, up/down = reach out / fold in |
+| Right stick | left/right = roll, up/down = head up / down |
+| D-pad up / down | body up / bow (lift and elbow the same way) |
+| LT / RT | open (up to 2048) / close the gripper |
+| A, B, Y, X | play/stop, stop (again = home), record, loop |
+| LB / RB | step back / forward |
+| Back, Start | home, torque off / on (**hold the arm, it drops**) |
+
+### 4.6 Korg nanoKONTROL Studio and nanoKONTROL2
+
+**nanoKONTROL Studio**
+
+![Korg nanoKONTROL Studio mapping](docs/images/panel-nanokontrol-studio.svg)
+
+Set the mode switch to **USB** and switch the panel on while holding **Scene** and **Cycle**: that selects the *assignable mode*, which it remembers. (In the DAW modes it speaks Mackie Control and this profile does not work.)
+
+| Control (CC) | Function |
+|---|---|
+| Faders 1–7 (0–6), knobs 1–8 (16–23) | channels 1–7, channels 9–16 |
+| Fader 8 (7) | servo gain 30–100 % |
+| Solo (32–39), Mute 1–7 (48–54), Rec (64–71) | solo, mute, arm channels 1–8 |
+| Select (80–87) | arm channels 9–16 |
+| Play (41), record (45), Cycle (46) | play / stop, record / stop, loop |
+| Stop (42) | stop; pressed again = home |
+| \|< (47) | start of the take: the arm goes to its first pose |
+| Jog wheel (43 / 44, value = speed) | motion scrubbing: move through the take, 40 ms per tick, and the arm follows |
+| << and >> (43 / 44, value 127) | the same, 100 ms per press |
+| Track <, Track > (58, 59) | previous / next take |
+| Marker Set, Mute 8 (both 55) | torque off / on (**hold the arm, it drops**) |
+| Marker <, Marker > (56, 57) | gain 10 % down (not lower than 30 %) / up |
+
+* The numbers are those of a real unit: fader 1, knob 1, jog wheel, play, stop, record, <<, the marker keys and Mute 8 were read from it, the others follow the same pattern. **Mute 8 sends the same CC as Marker Set**, so it drops the arm too, and channel 8 has no mute button.
+* Gain: the fader sets the value where it stands as soon as you move it, also after the marker keys have changed it. For a robot that uses channel 8, change `in,cc,7,gain,0,300` in the profile to `in,cc,7,val,8`.
+* The scene set in the *Factory Settings* folder of the KORG KONTROL Editor has other numbers (faders 2–12, play 80). Do not write it to the panel for this profile.
+* Track < / > first saves the current take. If that is not possible (flash disk while a USB device is plugged in), the take stays open.
+* A joint that you armed yourself follows its fader, not the playhead. Joints that Rec armed by itself are disarmed when the recording stops.
+* The LEDs follow the station when *LED Mode* is **External** in the editor.
+
+**nanoKONTROL2**
+
+![Korg nanoKONTROL2 mapping](docs/images/panel-nanokontrol2.svg)
+
+**Set up the panel once**, with the KORG KONTROL Editor on a computer, and write the settings to the panel:
+
+* **Control Mode: CC**. In the DAW modes the panel sends other messages and this profile does not work.
+* **LED Mode: External**. The station then switches the button LEDs (solo, mute, arm, transport, torque). With *Internal* the panel lights its own buttons and they do not show the state of the station.
+
+The panel has the same functions on the same controls as the Studio, with its factory CC numbers. The differences:
+
+* **Marker Set** is CC 60 and **Marker <, >** are 61 and 62, so Mute 8 (55) is a normal mute button.
+* There is no jog wheel, \|< and Select row: use << and >> (100 ms per press) to move through a take. Channels 9–16 cannot be armed from the panel. Rec arms all joints by itself on the SO-ARM.
+* **Changed from the earlier profile:** fader 8 was channel 8, the knobs were an offset per channel, Track < was home, Track > armed all channels and Marker Set was Teach. Teach is in the menu. For a robot that uses channel 8, change `in,cc,7,gain,0,300` to `in,cc,7,val,8`.
+
+### 4.7 Wiimote with Nunchuk (Bluetooth)
+
+![Wiimote and Nunchuk mapping](docs/images/panel-wiimote.svg)
+
+The Wiimote connects to the radio of the Pico 2 W itself; nothing is plugged into the USB-A port. This needs the firmware `anim_pico2w_host`.
+
+**Connecting:** *Input > Wiimote: connect* (or `wii connect` on the console), then hold **1 + 2** on the Wiimote until the display shows *Wiimote on*. The search lasts 30 s. This works only while no take is playing or recording, because starting Bluetooth holds up the servos for a moment. Click the same row again to stop the search or disconnect. The Wiimote has to be connected again after every restart. The arm stays where it is until you move the stick or press A or B; it then goes to the position you point at in 0.8 s.
+
+| Control | SO-ARM |
+|---|---|
+| Nunchuk stick | left/right = pan (channel 1); centre = arm collapsed; up = lift and elbow together (channels 2 and 3); down = only the elbow, half way |
+| Tilt the Wiimote | left/right = roll (channel 5), nose up/down = head tilt (channel 4), **only while B is held**; 60° (the most it measures) = head to the end of its range, roll half way there |
+| B (trigger) | hold = roll and head follow the tilt (they glide to it in 0.3 s), release = they stay where they are |
+| A | hold = beak (gripper, channel 6) open, release = closed |
+| + / − | gain 10 % up / down, not lower than 30 % |
+| 1, 2, HOME | record / stop, stop, home |
+| D-pad left / right, up, down | previous / next take, loop, play / stop |
+
+* **Home** works as on the F310, but only the stick, A or B ends it. Roll and head then stay in the home position until you hold B.
+* Without a Nunchuk, tilt, B and the buttons work; pan, lift and elbow stay in the start pose. You can plug the Nunchuk in later. Pulling it out counts as letting go of the stick: the arm folds in.
+* If the connection breaks, the arm holds its pose (the display shows *Wiimote gone* after 2.5 s without data).
+* To make a joint turn exactly as far as your hand: the console command `robot` shows its range `lo..hi`. In the *Scale* block after the *Roll head* or *Pitch tilt* knob, set gain = −1365 / (hi − lo) and offset = 0.5 − gain / 2.
+* To turn a tilt direction round: in the graph `wiimote-arm` (7.5b), change the *Scale* block after the *Roll head* or *Pitch tilt* knob: change the sign of the gain, and offset = 1 − the old offset.
+* **Wi-Fi and Bluetooth share one radio.** Connect Wi-Fi first: switching Wi-Fi off, or a failed attempt to join a network, switches the radio chip off and disconnects the Wiimote. While it searches, the editor page can be slow.
+* *Refused: paired with something else* on the console: hold the red SYNC button under the battery cover for 15 s, then connect with 1 + 2.
+
+For your own profile: `kind,hid` and `usb,057e,0306`. Axes 0/1 are the stick, 2/3 the roll and pitch of the Wiimote, 4/5 those of the Nunchuk. Buttons: 0 = 2, 1 = 1, 2 = B, 3 = A, 4 = −, 7 = HOME, 8 left, 9 right, 10 down, 11 up, 12 = +, 13 = C, 14 = Z.
+
+### 4.8 Akai MIDImix: pattern generators
+
+![Akai MIDImix mapping](docs/images/panel-midimix.svg)
+
+Every strip is a small sine generator for its own channel.
+
+| Control (strip *n* = channel *n*) | Function |
+|---|---|
+| Top knob | **amplitude**: 0 to the full range (with the fader in the middle) |
+| Middle knob | **frequency**: 0 = standing still, then 0.05 Hz (20 s per turn) to 2 Hz, finest at the slow end |
+| Bottom knob | **phase**: shifts the wave by up to one turn; middle = half a turn |
+| Fader | **offset**: the position the channel swings around |
+| MUTE | **hold**: the channel stays where it is (LED on); press again to go on |
+| REC ARM | arm the channel for recording |
+| Master fader | servo gain 0–100 %; below 10 % the joints go limp (**hold the arm**) |
+| SOLO | torque off / on for all servos (**hold the arm, it drops**; RC servos: see 6.1); LED on = torque off |
+| BANK LEFT, BANK RIGHT | play / stop, record / stop |
+
+* **Amplitude at zero = no pattern.** The fader then moves the joint over its full range, whatever the other two knobs say.
+* All generators run on one clock. Channels with the same frequency stay in step, so the phase knobs set the delay from joint to joint: a wave through the arm is the same frequency everywhere and the phase a little further on each strip. After turning a frequency knob the wave slides into step within a few seconds.
+* The wave is cut off at the ends of the range: with the fader fully up, only the lower half remains.
+* **Start with a small amplitude and a low frequency.** A large, fast swing is more than the servos can follow.
+* **The patterns do not start again by themselves** after Home, torque off, teach or a lost servo connection. Their hold LEDs come on; press MUTE on each strip to start it. Turning the amplitude to zero also clears this. Hold itself also stops a channel during playback of a take.
+* The panel only sends a control when you move it. The knobs count from the moment you turn them, or press **SEND ALL**. A fader of a bus servo takes over when it passes the position of the joint (or of the offset); an RC servo follows its fader at once, except after Home, hold or torque on.
+* Unplugging the panel or choosing another one stops all patterns; the arm stays where it is.
+* Patterns are recorded like any other movement: arm the channels, or let Rec arm them, and press BANK RIGHT.
+* The note and CC numbers come from public descriptions. If a control does something else, compare them with the MIDI monitor (4.2). There is no Home button on this panel: type `home` on the console, or change one of the BANK lines in the profile to `home`.
+
+For your own profile: the actions `amp`, `freq`, `phase` and `hold` work with any 7-bit control or button (11.4).
+
 ## 5. Making a take
 
 1. Main menu > **Takes**: open or create a take; choose **REC**.
@@ -254,7 +395,7 @@ The drawings (this one and the X-Touch Mini in 4.1) are made from the profiles i
 4. **Overdub**: arm other channels and record again while the first pass plays. Only armed channels are replaced; the take length stays explicit.
 5. **Mute / Solo** audition single channels. **Loop** repeats. **Step** moves the playhead by 100 ms.
 
-**Hand-teaching** (SO-ARM): switch **TEACH** on. The servos go limp while the panel follows the arm; record the movement by hand and play it back with torque on. The master-gain fader limits the torque (servo torque limit) in every state.
+**Hand-teaching** (SO-ARM): switch **TEACH** on. The servos go limp while the panel follows the arm; record the movement by hand and play it back with torque on. The master-gain fader sets the stiffness (P gain) in every state.
 
 Takes are plain text, one line per change, so they can be edited in a text editor or imported into a DAW (see [11.1](#111-take-files)).
 
@@ -268,6 +409,18 @@ Takes are plain text, one line per change, so they can be edited in a text edito
 | `CRSF` | 16 channels of an ELRS handset signal (experimental, see 8) |
 
 Select it under *Out > Robot* in the menu, on the editor page (the **Robot** drop-down in the live bar) or with `robot preset <name>`. For the SO-ARM the station reads each joint's range from the servo's own limits. Adjust single channels with the console, e.g. `robot set 3 st 3 1024 3072` (channel 3 → ST3215 id 3, raw range 1024…3072) and `robot save`. The format of `/anim/robot.cfg` is in [11.3](#113-robot-configuration-animrobotcfg).
+
+### 6.1 RC servos (RC8, RC16)
+
+RC servos do not report where they are, so some things differ from the SO-ARM:
+
+* **At power-up they jump to the default position** (the middle, unless `robot.cfg` has a `start` line). The PCA9685 is looked for only once, at start-up: `status` shows `PCA9685 ok` or `MISSING`.
+* **Torque off** stops the pulses on all PCA9685 outputs. Most servos then go limp; some digital servos keep holding their last position. To be sure, cut the servo supply.
+* **Torque on** sends them back to their last position **at full speed**, also when they were moved by hand in between. Keep your hands clear.
+* **Home** moves them slowly to the default position; all of them arrive together.
+* After Home, hold or torque on, a fader takes over when it passes the position of the servo. Otherwise the servo jumps to the fader as soon as you touch it.
+* The master gain and Teach have no effect.
+* The full range is a pulse of 0.73–2.34 ms. If a servo runs into its end stop, narrow its channel: `robot set 1 pca 0 600 3500`, then `robot save`.
 
 ## 7. The mapping layer
 
@@ -317,7 +470,7 @@ The bottom panel draws the arm from the commanded positions (live from the devic
 
 ### 7.5b Graphs that come with a panel
 
-Two graphs are built into the firmware and are loaded when their panel is selected: **`spacemouse-ik`** (SpaceMouse X/Z = hand position, the inverse kinematics gives lift and elbow; Y = pan; the rotation axes = wrist, roll; buttons = play and record) and **`betafpv-arm`** (4.3). To change one: *Read from device*, edit, *Send to device*, then *Save on station* under the **same name**. The copy on the card wins over the built-in one from then on; delete it from the card to get the built-in back. The output blocks' `min`/`max` (in servo ticks) keep a graph from driving a joint into its end stop.
+Graphs are built into the firmware and are loaded when their panel is selected: **`spacemouse-ik`** (SpaceMouse X/Z = hand position, the inverse kinematics gives lift and elbow; Y = pan; the rotation axes = wrist, roll; buttons = play and record) **`literadio4-arm`** (4.3) and **`f310-arm`** (4.5). To change one: *Read from device*, edit, *Send to device*, then *Save on station* under the **same name**. The copy on the card wins over the built-in one from then on; delete it from the card to get the built-in back. The output blocks' `min`/`max` (in servo ticks) keep a graph from driving a joint into its end stop.
 
 ### 7.6 Saving and starting standalone
 
@@ -339,7 +492,11 @@ Two graphs are built into the firmware and are loaded when their panel is select
 | Blend (a, b) | `a×ga + b×gb + offset`, to layer motions |
 | Slew limit | maximum speed of change |
 | Smooth (low-pass) | removes the steps of 7-bit MIDI |
+| Smooth, switchable (`fx.smooth`) | strong smoothing that a switch turns on and off without a jump |
+| Two mappings, switchable (`fx.morph`) | gain / offset A or B, chosen by a switch, with a fade |
 | Follow-through | spring: overshoot and settle |
+| Follow-through, switchable (`fx.spring`) | the same spring, turned on and off by a switch; off = straight through |
+| Hold, switchable (`fx.hold`) | follows the input while a switch is on, holds the last value while it is off |
 | Anticipation | dips the opposite way before a move |
 | Delay | lets a move travel along the body |
 | Fan-out (1 → 3) | one control, three outputs with own gain/offset |
@@ -371,16 +528,19 @@ Connect at 115200 baud to the Pico's USB serial port and type `help`; `help <com
 |---|---|
 | `status`, `info` | overview of USB, SD, robot, panel, transport; build and pins |
 | `play`, `rec`, `stop`, `home`, `loop`, `teach` | transport |
-| `torque [on\|off]` | servo torque of all ST3215 joints; off releases them (the arm drops) and stops playback |
-| `arm\|mute\|solo <ch\|all>`, `set <ch> <0..4095>`, `gain <0..100>` | channels and torque limit |
+| `smooth [on\|off]`, `smooth match <%>\|off`, `smooth acc <n>` | smoothing switch (4.3) |
+| `torque [on\|off]` | all servos; off releases them (the arm drops) and stops playback; on: 6.1 for RC servos |
+| `arm\|mute\|solo <ch\|all>`, `set <ch> <0..4095>`, `gain <0..100>` | channels and master gain (P gain; shows the values per joint) |
 | `take list\|load\|save\|new\|rm\|info` | takes on the disk (SD card or flash) |
 | `panel list\|use\|show\|check\|init\|reload` | control-panel profiles |
 | `midi mon on\|off`, `midi in\|out …`, `usb` | monitor, inject or send MIDI; USB devices |
+| `wii`, `wii connect`, `wii off` | Wiimote (4.7): state, battery, tilt, free stack and heap; search for 30 s; disconnect |
 | `fb on\|off` | LED/ring feedback to the panel (on at start; no argument shows the state) |
 | `robot`, `robot preset <n>`, `robot set …`, `robot save`, `robot cfg` | robot configuration |
 | `map …`, `wifi on\|off\|status\|config\|scan\|reload`, `wifi ssid\|pass\|mode\|auto …` | mapping and Wi-Fi; the setters save `/wifi.txt` at once |
 | `crsf …` | radio output |
 | `disk`, `disk use sd\|flash`, `disk format`, `disk force on\|off`, `disk on\|off` | storage: which disk, erase the flash, allow flash writes with a USB device, USB disk mode |
+| `st tune <id> [p <n>] [d <n>] [i <n>] [min <n>] [dead <n>]` | position loop of one ST3215, adjustable while the arm runs; lost at power off. `st tune <id> save` keeps it in the servo, `factory` goes back |
 | `st …`, `diag …`, `sd …`, `enc` | bus, hardware and card tools |
 | `lat on\|off\|reset\|show` | timing probe: panel event → servo write |
 | `reboot`, `bootsel` | restart / bootloader |
@@ -390,9 +550,10 @@ Connect at 115200 baud to the Pico's USB serial port and type `help`; `help <com
 | Symptom | Check |
 |---|---|
 | Panel is silent | `usb` lists it? Plug it into the USB-A port with the **host** firmware (`anim_pico2w_host`). Use *MIDI/HID monitor* to see events. |
-| Panel works, LEDs and rings do not follow | `fb` must be on. The X-Touch needs standard mode, layer A, MIDI channel 11 (in the profile). Test one LED by hand: `midi out BA 1 7F`. The nanoKONTROL2 LEDs must be in *External* mode (KORG KONTROL Editor). |
+| Panel works, LEDs and rings do not follow | `fb` must be on. The X-Touch needs standard mode, layer A, MIDI channel 11 (in the profile). Test one LED by hand: `midi out BA 1 7F`. The nanoKONTROL2 needs *Control Mode* CC and *LED Mode* External (KORG KONTROL Editor, 4.6). |
 | Some control does nothing | Open the monitor, press it, compare the numbers with the profile (`panel show`). |
 | Servos do not move | `robot` shows the target; `st scan` finds the ST3215s; `status` shows bus errors. A `!` at the right of the take screen means repeated bus errors. 12 V present? |
+| Wiimote is not found | Hold 1 + 2 during the whole search (LEDs blink), fresh batteries, and it must not be connected to something else. `wii` and the `[wii] …` lines on the console show how far it gets (4.7). |
 | No Wi-Fi network | `wifi status`; check `/wifi.txt` (password 8–63 characters). When joining an existing network fails (15 s) the station starts its own network "AnimStation"; fix the file and use *Wi-Fi > Reconnect*. |
 | Editor says "The device has no graph yet" | Nothing is loaded on the device (Map shows `1:1`). Select a panel that has a graph, load one from disk, or *Send to device*. (Firmware before 2026-11-29 also showed this when the graph was there: a reply-length bug, fixed.) |
 | Panel falls back to another one | A panel picked by hand stays pinned. Turn on `midi mon on` and read the `[panel] …` lines; the OLED monitor shows `kept <name>`. |
@@ -440,9 +601,12 @@ MIDI export: type 0, 500 ticks per quarter note at 500 000 µs/qn (1 tick = 1 ms
 preset,soarm
 ch,3,st,3,1024,3072,0        channel, target, id [, lo, hi [, invert]]    target: st | pca | crsf | off
 start,64,0,127,64,64,0         default position of channels 1, 2, ... in MIDI steps (0-127, 64 = middle)
+pmax,16,24,24,24,24,24       ST3215 only: P gain per channel at master gain 100 % (4-50)
 ```
 
-The default position is what the station and the motor faders show until something better is known: a measured arm position, a panel movement or a take. SO-ARM uses `64,0,127,64,64,0`. It does not move an arm that answers at start-up: the station then takes over the pose the arm is in. The Home button (or `home`) moves the arm there, slowly.
+**Master gain** scales the P gain of each ST3215: P = `pmax` × gain, never below 4. SO-ARM uses 16 for the pan joint and 24 for the others (the servo's factory value, 32, makes the arm shake in its gear play). Lower gain = softer and less jitter, but the arm sags more. Below 10 % the torque limit fades out as well, so 0 % is limp. Nothing is stored in the servos. `st tune <id> p <n>` changes the maximum of a joint while the arm runs, `robot save` keeps it.
+
+The default position is what the station and the motor faders show until something better is known: a measured arm position, a panel movement or a take. SO-ARM uses `64,0,127,64,64,0`. It does not move an arm that answers at start-up: the station then takes over the pose the arm is in. RC servos go there at once at start-up. The Home button (or `home`) moves the arm or the RC servos there, slowly.
 
 `lo`/`hi` are the raw target range that the logical 0…4095 is mapped onto (ST3215 counts, PCA9685 ticks, or CRSF 172…1811). For `crsf` the id is the CRSF channel 0…15.
 
@@ -451,7 +615,7 @@ The default position is what the station and the motor faders show until somethi
 ```
 panel,X-Touch Mini        name shown on the display
 kind,midi                 midi | hid
-map,betafpv-arm           optional: graph to run with this panel (SD /maps/<name>.json, else built-in)
+map,literadio4-arm           optional: graph to run with this panel (SD /maps/<name>.json, else built-in)
 usb,1397,00b0             VID,PID in hex for auto-detect (may repeat)
 chan,0                    MIDI channel to listen on (0 = any)
 ochan,11[,1]              MIDI channel for output (feedback, init); default: chan, else 1. Second number: channel for notes (button LEDs)
@@ -460,12 +624,17 @@ motor,1,101,1             motor fader: value CC, touch CC, channel (or `gain`); 
 init,cc,127,0             message sent when the panel connects (cc, pc or note; 250 ms apart)
 
 in,<src>,<num>,<action>[,<arg>[,<opts>]]       src: cc | note | pb | axis | btn
-   val ch · rel ch (opts abs|bin|sign|twos, units/tick) · rate ch (units/s, inv, uni) · knob ch
+   val ch · rel ch (opts abs|bin|sign|twos, units/tick) · rate ch (units/s[, highest value], inv, uni, expo = finer around the middle; axis, or a button that is held) · knob ch
    any button action: opt `tog` = latching button (127, then 0 on the next press); `-` as ch when it has none
    arm|mute|solo ch · armall · play playtoggle stop rec rectoggle loop home teach torque stepf stepb
+   amp freq phase ch = sine generator of the channel (4.8); its `val` control is the offset · hold ch (button) = channel stands still, again = go on
+   smooth = switch (level): servo speed matched to the movement
    stophome = stop; pressed again when stopped: home (panel without a home button)
+   rewind = start of the take · takeprev takenext = open the previous / next take · stepf, stepb: optional length in ms (`stepf,-,40`)
+   jog also with `speed`: one CC per direction, value = ticks (`in,cc,43,jog,-,speed,40,inv`)
+   gainstep (button; arg `-`): gain up / down per press in permille[, lowest value], e.g. `in,btn,14,gainstep,-,-100,300`
    jog · scrub · gain (axis ok; optional floor in permille) · limp (level: on at >= 64, axis: > 16000)
-out,<cc|note>,<num>,<what>[,<arg>[,<lo>[,<hi>]]]    feedback: pos(ch) arm(ch) mute(ch) solo(ch) play stop rec loop teach torque gain home (on while moving to the default position)
+out,<cc|note>,<num>,<what>[,<arg>[,<lo>[,<hi>]]]    feedback: pos(ch) arm(ch) mute(ch) solo(ch) play stop rec loop teach torque gain home (on while moving to the default position) hold(ch)
 ```
 
 `#` starts a comment; unknown lines are counted and ignored (`panel check <name>` reports them).
@@ -509,7 +678,7 @@ The RS485 port and the TTL port share the same UART0 pins in the Pico's pin-mux 
 | Env | Notes |
 |---|---|
 | `anim_pico2w` | 150 MHz, no USB host |
-| `anim_pico2w_host` | 120 MHz (required by PIO-USB), `ANIM_USB_HOST`, `PIN_USB_HOST_DP=6`, Adafruit TinyUSB ≥ 3.7, Pico PIO USB |
+| `anim_pico2w_host` | 120 MHz (required by PIO-USB), `ANIM_USB_HOST`, `PIN_USB_HOST_DP=6`, Adafruit TinyUSB ≥ 3.7, Pico PIO USB; Bluetooth for the Wiimote (`PIO_FRAMEWORK_ARDUINO_ENABLE_BLUETOOTH` and `…_IPV4`) |
 | `pico`, `xiao_rp2040`, `pico_rs485` | the original Servo Tester boards |
 
 Upload with picotool; `lib_deps` pull SCServo, Adafruit GFX/SSD1306/SH110X, TinyUSB, MIDI library, Pico PIO USB.
@@ -524,7 +693,7 @@ All animation code is in `src/anim/`; the logic modules have **no Arduino depend
 |---|---|
 | `anim_take.*` | take data model, CSV and MIDI codecs (host-tested) |
 | `anim_engine.*` | record / play / loop / overdub, arm/mute/solo, per-channel live values (host-tested) |
-| `anim_panel.*`, `anim_profiles.cpp` | control-panel profile parser and runtime; eleven built-in profiles and two built-in graphs (`BUILTIN_MAPS`) |
+| `anim_panel.*`, `anim_profiles.cpp` | control-panel profile parser and runtime; thirteen built-in profiles and five built-in graphs (`BUILTIN_MAPS`) |
 | `anim_robot.*` | robot presets, `robot.cfg`, value ↔ raw conversion |
 | `anim_map.*` | mapping graph runtime (no heap, fixed memory) |
 | `anim_map_link.*` | the `map …` serial protocol shared by the CLI and the PC emulator |
@@ -534,6 +703,7 @@ All animation code is in `src/anim/`; the logic modules have **no Arduino depend
 | `anim_web.*` | Wi-Fi (access point or joined client) and HTTP API (`WebServer`) |
 | `anim_disk.*` | USB mass-storage mode |
 | `drivers/usb_host_engine.*` | PIO-USB host: MIDI and HID devices, TX queue |
+| `drivers/wiimote.*`, `drivers/wii_decode.h` | Wiimote over Bluetooth (BTstack, core 0), delivers the same events as the USB host; the report decoder is host-tested |
 | `app/cli.*` | serial console |
 | `app/web_page.h` | the editor page, generated (see 16) |
 
@@ -545,7 +715,7 @@ Notes that matter when changing code:
 * Flash is written only as the fallback disk, and only while no USB device is on the USB-A port: erasing flash parks the other core, which runs the PIO-USB host (the old "stuck after scan" freeze was later traced to a stack overflow, but the guard stays until tested; `disk force on`). `PersistentConfig` (servo tester) is still not used on this board.
 * Engine values are 12 bit (`VMAX` 4095). `Stop` state output = live value + knob offset.
 * **ST3215 bus speed:** the servos power up at 1 Mbaud, but on this board their answers are only readable at 250 kbaud and below (measured 2026-12-27: 0/20 at 1M and 500k, 20/20 at 250k). The station therefore switches them to 250k at start, when the arm is powered up later, and before a scan. The change is made with the servo's EEPROM lock on, so it should be gone after a power cycle. `st speed` repeats the measurement, `st scope` shows the raw answers.
-* ST3215 targets are written one servo at a time (`setPosition` with a fixed speed and acceleration); the torque limit (master gain) is only re-sent when its cached value changes. In teach mode the joints are torque-released and their positions are read back to drive both engine and panel.
+* ST3215 targets are written one servo at a time (`setPosition` with a fixed speed and acceleration); P gain (master gain) and torque limit are only re-sent when their cached value changes; P is read back in turn, one servo per 300 ms. In teach mode the joints are torque-released and their positions are read back to drive both engine and panel.
 
 ## 14. The mapping runtime
 
@@ -601,7 +771,9 @@ RC channels frame `0x16`: 16 × 11 bit (172…1811, centre 991), 26 bytes with C
 | Take codecs + engine | `g++ -std=c++17 -Isrc/anim test/host_test.cpp src/anim/anim_take.cpp src/anim/anim_engine.cpp -o host_test && ./host_test` |
 | Robot presets | `g++ -std=c++17 -Isrc/anim test/robot_test.cpp src/anim/anim_robot.cpp -o robot_test && ./robot_test` |
 | CRSF frames, telemetry, presets | `g++ -std=c++17 -Isrc/anim test/crsf_test.cpp src/anim/anim_robot.cpp -o crsf_test && ./crsf_test` |
-| Panel profiles (all built-ins) | `g++ -std=c++17 -Isrc/anim test/panel_test.cpp src/anim/anim_panel.cpp src/anim/anim_profiles.cpp -o panel_test && ./panel_test` |
+| Panel profiles (all built-ins) | `g++ -std=c++17 -Isrc/anim test/panel_test.cpp src/anim/anim_panel.cpp src/anim/anim_profiles.cpp src/anim/anim_map.cpp -o panel_test && ./panel_test` |
+| Pattern generators, MIDImix profile | `g++ -std=c++17 -Isrc/anim test/pattern_test.cpp src/anim/anim_engine.cpp src/anim/anim_take.cpp src/anim/anim_panel.cpp src/anim/anim_profiles.cpp -o pattern_test && ./pattern_test` |
+| Wiimote reports | `g++ -std=c++17 -Isrc/drivers test/wii_test.cpp -o wii_test && ./wii_test` |
 | Mapping: editor JS vs firmware C++ | `cd tools/maptest && sh run.sh` (needs g++ and node with playwright) |
 | Editor ↔ MapStudio ↔ emulated device | build `tools/mapstudio/emulator/mapdev.cpp` (see `ptydev.py`), start `ptydev.py` and `mapstudio.py --port <pty> [--ap-sim]`, then `python3 e2e.py http://127.0.0.1:8765 [ap]`. It also checks that **every example graph is accepted by the firmware loader**. |
 
@@ -646,10 +818,11 @@ Legend: ✅ verified on hardware · 🧪 PC-tested only · ☐ open. "Priority":
 | P2 | B | X-Touch encoders: confirm absolute vs relative behaviour at the 0 and 127 ends | consistent with the profile (`abs`); switch to `sign`/`twos` if endless |
 | P3 | B | X-Touch layer B (channels 9–16): encoder CC 11–18, pushes 24–31, buttons 32–47 | numbers confirmed or corrected in the profile |
 | P4 | B | X-Touch encoder push = solo, per channel | solo toggles; ring unaffected |
-| P5 | C | Fader = master gain in stop, play, rec and teach | torque limit changes live in every state |
-| P6 | C | Korg nanoKONTROL2 (LEDs in External mode) | faders/knobs/buttons act; LEDs follow |
-| P7 | C | MIDImix, nanoKONTROL Studio | as profile |
-| P8 | C | Gamepad F310, BetaFPV joystick, SpaceMouse | axes drive channels (`rate`) with dead-zone |
+| P5 | C | Fader = master gain in stop, play, rec and teach | stiffness (P gain) changes live in every state |
+| P6 | C | Korg nanoKONTROL2 (CC mode, LEDs in External mode) | all controls as in 4.6 (hold the arm for Marker Set); LEDs follow |
+| P7 | C | MIDImix (4.8), nanoKONTROL Studio (4.6) | all controls as described; MIDImix: with amplitude 0 the faders move the full range, hold, Home and torque off stop the patterns |
+| P8 | C | Gamepad F310, LiteRadio 4, SpaceMouse | axes drive channels (`rate`) with dead-zone |
+| P12 | B | Wiimote + Nunchuk (4.7): connect, all controls, tilt directions, pull the Nunchuk out, take the batteries out; then with Wi-Fi and a USB panel active | works as in 4.7; `lat show` still about 20 ms per frame; `wii` shows free stack and heap |
 | P9 | C | TRS MIDI in (31250 baud) from a keyboard/sequencer | ✅ 2026-12-27: X-Touch Compact on the TRS input, not on USB, controls the SO-ARM |
 | P10 | C | USB-MIDI device mode against a DAW (record into the DAW, play back) | CC round trip works |
 | P11 | C | USB hub with panel + second device | both recognised; no event loss |
@@ -661,7 +834,9 @@ Legend: ✅ verified on hardware · 🧪 PC-tested only · ☐ open. "Priority":
 | R1 | A | SO-ARM: all six joints, range read-back, no mechanical collision at the ends | `robot` and the 3D view agree with reality |
 | R2 | A | Master gain fader at low values while playing and teaching | arm is soft/holdable, no stall |
 | R3 | B | Robot preset switch while stopped (RC8 ↔ SO-ARM ↔ RC16) | takes keep their values; no stale torque |
-| R4 | B | RC8 / RC16 on the PCA9685: all outputs, pulse ends, /OE | servos track; no jitter; none move at boot |
+| R4 | B | RC8 / RC16 on the PCA9685: all outputs, pulse ends | servos track; no jitter; at boot they go to the default position |
+| R4b | B | RC8: torque off, scrub a take, torque on; Home; then move a fader (6.1) | limp; back to the last position, not to the take; slow move; fader takes over when it passes the servo |
+| R5a | A | SO-ARM selected, arm not connected or without power: start the station; then connect and power the arm | ✅ 2026-12-28 (start without arm): main menu appears and stays usable, `!` in a take; the arm is found within a few seconds |
 | R5 | B | Bus error handling: unplug a servo, power cycle, wrong ID | `!` on the display; no crash; recovers on re-plug |
 | R6 | B | 12 V sag under six ST3215s stalling | logic stays up; servo error reported |
 | R7 | C | Channel range edit (`robot set …`, `robot save`) survives reboot | robot.cfg loaded |

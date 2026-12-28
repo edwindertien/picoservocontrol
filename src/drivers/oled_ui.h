@@ -55,6 +55,7 @@ public:
   OledUi(uint16_t w, uint16_t h, TwoWire* wire, uint8_t addr);
 
   bool begin();
+  bool holdDisplay = false;   // true: the compact screens only draw; the animation station sends the picture itself, in pieces
 
   // Compact list screen for the 128x32 panel: 4 rows of text, a 9-px tab on the left carrying the screen name
   // (stacked letters), a scroll bar on the right.  The selected row is inverted; 'activeIdx' gets a > marker.

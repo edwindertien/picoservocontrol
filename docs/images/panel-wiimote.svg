@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 740" width="1120" height="740" role="img" aria-label="Nintendo Wiimote with Nunchuk">
+<rect width="1120" height="740" rx="10" fill="#f8fafc"/>
+<text x="560" y="30" font-family="Helvetica, Arial, sans-serif" font-size="17" fill="#0f172a" text-anchor="middle" font-weight="bold">Nintendo Wiimote with Nunchuk</text>
+<text x="185" y="66" font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#0f172a" text-anchor="middle" font-weight="bold">Nunchuk</text>
+<rect x="50" y="78" width="270" height="510" rx="100" fill="#e2e8f0" stroke="#64748b" stroke-width="2"/>
+<circle cx="185" cy="236" r="62" fill="#cbd5e1" stroke="#64748b" stroke-width="2"/>
+<circle cx="185" cy="236" r="40" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.8"/>
+<text x="185" y="240" font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#0f172a" text-anchor="middle" font-weight="bold">Stick</text>
+<text x="185" y="146" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">up: stretch out</text>
+<text x="185" y="162" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#475569" text-anchor="middle">lift + elbow, ch 2 and 3</text>
+<text x="92" y="232" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">pan</text>
+<text x="92" y="247" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#475569" text-anchor="middle">ch 1</text>
+<text x="278" y="232" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">pan</text>
+<text x="278" y="247" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#475569" text-anchor="middle">ch 1</text>
+<text x="185" y="320" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">down: elbow half way</text>
+<text x="185" y="336" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#475569" text-anchor="middle">centre: folded in</text>
+<text x="185" y="394" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#475569" text-anchor="middle">on the front edge</text>
+<text x="185" y="415" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#475569" text-anchor="middle">C</text>
+<rect x="148" y="420" width="74" height="28" rx="5" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.6" stroke-dasharray="4 3"/>
+<text x="185" y="438" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#475569" text-anchor="middle">free</text>
+<text x="185" y="461" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle">btn 13</text>
+<text x="185" y="481" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#475569" text-anchor="middle">Z</text>
+<rect x="148" y="486" width="74" height="28" rx="5" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.6" stroke-dasharray="4 3"/>
+<text x="185" y="504" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#475569" text-anchor="middle">free</text>
+<text x="185" y="527" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle">btn 14</text>
+<text x="540" y="66" font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#0f172a" text-anchor="middle" font-weight="bold">Wiimote</text>
+<rect x="405" y="78" width="270" height="560" rx="26" fill="#e2e8f0" stroke="#64748b" stroke-width="2"/>
+<text x="540" y="99" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#475569" text-anchor="middle">D-pad up</text>
+<rect x="503" y="104" width="74" height="28" rx="5" fill="#dcfce7" stroke="#15803d" stroke-width="1.6"/>
+<text x="540" y="122" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">Loop</text>
+<text x="540" y="145" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle">btn 11</text>
+<text x="456" y="141" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#475569" text-anchor="middle">left</text>
+<rect x="419" y="146" width="74" height="28" rx="5" fill="#dcfce7" stroke="#15803d" stroke-width="1.6"/>
+<text x="456" y="164" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">Take &lt;</text>
+<text x="456" y="187" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle">btn 8</text>
+<text x="624" y="141" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#475569" text-anchor="middle">right</text>
+<rect x="587" y="146" width="74" height="28" rx="5" fill="#dcfce7" stroke="#15803d" stroke-width="1.6"/>
+<text x="624" y="164" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">Take &gt;</text>
+<text x="624" y="187" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle">btn 9</text>
+<text x="540" y="183" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#475569" text-anchor="middle">down</text>
+<rect x="503" y="188" width="74" height="28" rx="5" fill="#dcfce7" stroke="#15803d" stroke-width="1.6"/>
+<text x="540" y="206" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">Play</text>
+<text x="540" y="229" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle">btn 10</text>
+<circle cx="540" cy="290" r="34" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.8"/>
+<text x="540" y="287" font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#0f172a" text-anchor="middle" font-weight="bold">A</text>
+<text x="540" y="302" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">beak</text>
+<text x="540" y="340" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#475569" text-anchor="middle">hold = open, ch 6 (btn 3)</text>
+<rect x="446" y="366" width="188" height="48" rx="10" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.8" stroke-dasharray="4 3"/>
+<text x="540" y="386" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">B: hold to tilt</text>
+<text x="540" y="402" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#475569" text-anchor="middle">trigger on the underside (btn 2)</text>
+<text x="452" y="441" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#475569" text-anchor="middle">-</text>
+<rect x="415" y="446" width="74" height="28" rx="5" fill="#ede9fe" stroke="#6d28d9" stroke-width="1.6"/>
+<text x="452" y="464" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">Gain -</text>
+<text x="452" y="487" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle">btn 4</text>
+<text x="540" y="441" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#475569" text-anchor="middle">HOME</text>
+<rect x="503" y="446" width="74" height="28" rx="5" fill="#dcfce7" stroke="#15803d" stroke-width="1.6"/>
+<text x="540" y="464" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">Home</text>
+<text x="540" y="487" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle">btn 7</text>
+<text x="628" y="441" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#475569" text-anchor="middle">+</text>
+<rect x="591" y="446" width="74" height="28" rx="5" fill="#ede9fe" stroke="#6d28d9" stroke-width="1.6"/>
+<text x="628" y="464" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">Gain +</text>
+<text x="628" y="487" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle">btn 12</text>
+<text x="540" y="513" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#475569" text-anchor="middle">1</text>
+<rect x="503" y="518" width="74" height="28" rx="5" fill="#dcfce7" stroke="#15803d" stroke-width="1.6"/>
+<text x="540" y="536" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">Rec</text>
+<text x="540" y="559" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle">btn 1</text>
+<text x="540" y="575" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#475569" text-anchor="middle">2</text>
+<rect x="503" y="580" width="74" height="28" rx="5" fill="#dcfce7" stroke="#15803d" stroke-width="1.6"/>
+<text x="540" y="598" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="bold">Stop</text>
+<text x="540" y="621" font-family="Menlo, Consolas, monospace" font-size="10" fill="#475569" text-anchor="middle">btn 0</text>
+<text x="900" y="66" font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#0f172a" text-anchor="middle" font-weight="bold">Tilt the Wiimote, only while B is held</text>
+<rect x="730" y="78" width="340" height="272" rx="10" fill="#eef2f7" stroke="#94a3b8" stroke-width="1.2"/>
+<text x="900" y="106" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#0f172a" text-anchor="middle" font-weight="bold">left / right: roll</text>
+<text x="900" y="123" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#475569" text-anchor="middle">channel 5, half way to the end at 60 degrees</text>
+<rect x="858" y="190" width="84" height="60" rx="9" fill="none" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="4 3"/>
+<rect x="858" y="190" width="84" height="60" rx="9" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.8" transform="rotate(28 900 220)"/>
+<text x="900" y="312" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#475569" text-anchor="middle">seen from behind</text>
+<rect x="730" y="366" width="340" height="272" rx="10" fill="#eef2f7" stroke="#94a3b8" stroke-width="1.2"/>
+<text x="900" y="394" font-family="Helvetica, Arial, sans-serif" font-size="12.5" fill="#0f172a" text-anchor="middle" font-weight="bold">nose up / down: head tilt</text>
+<text x="900" y="411" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#475569" text-anchor="middle">channel 4, to the end at 60 degrees</text>
+<rect x="805" y="489" width="190" height="38" rx="9" fill="none" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="4 3"/>
+<rect x="805" y="489" width="190" height="38" rx="9" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.8" transform="rotate(-24 900 508)"/>
+<text x="900" y="600" font-family="Helvetica, Arial, sans-serif" font-size="10" fill="#475569" text-anchor="middle">seen from the side, nose on the right</text>
+<rect x="249" y="659" width="18" height="14" rx="3" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.4"/>
+<text x="274" y="670" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="start">moves a channel (servo)</text>
+<rect x="433" y="659" width="18" height="14" rx="3" fill="#ede9fe" stroke="#6d28d9" stroke-width="1.4"/>
+<text x="458" y="670" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="start">servo gain</text>
+<rect x="539" y="659" width="18" height="14" rx="3" fill="#dcfce7" stroke="#15803d" stroke-width="1.4"/>
+<text x="564" y="670" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="start">transport</text>
+<rect x="639" y="659" width="18" height="14" rx="3" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.4" stroke-dasharray="4 3"/>
+<text x="664" y="670" font-family="Helvetica, Arial, sans-serif" font-size="11.5" fill="#0f172a" text-anchor="start">free / used by the panel itself</text>
+<text x="560" y="698" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#334155" text-anchor="middle">Let go of B: roll and head stay where they are. Hold it again: they glide to the tilt of the Wiimote in 0.3 s.</text>
+<text x="560" y="716" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#334155" text-anchor="middle">Home, or pressing 1 and 2 to connect: the arm waits until you use the stick, A or B.</text>
+</svg>

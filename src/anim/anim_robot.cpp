@@ -23,6 +23,7 @@ void robotPreset(int idx, Robot& r) {
     r.autoArm = true;
     static const uint8_t rest[6] = {64, 0, 127, 64, 64, 0};      // folded: base and wrist in the middle, gripper closed
     for (int c = 0; c < 6; ++c) r.start[c] = rest[c];
+    r.pmax[0] = 16;                                // pan carries the whole arm: sticks and resonates at more
   } else if (idx == 3) {                           // ELRS handset: station channel n -> CRSF channel n, 0..VMAX -> 172..1811 (receiver side: 0..255)
     for (int c = 0; c < CH; ++c) { r.ch[c].tgt = Tgt::Crsf; r.ch[c].id = (uint8_t)c; r.ch[c].lo = 172; r.ch[c].hi = 1811; }
   } else {                                         // RC8: Arduino-Mega-style station, 8 RC servos on PCA9685 outputs 0..7; RC16: all 16 outputs
@@ -45,6 +46,10 @@ bool parseRobotCfg(const char* text, size_t len, Robot& r) {
       for (int c = 0; c < n - 1; ++c) { int v = atoi(t[c + 1]); r.start[c] = (uint8_t)(v < 0 ? 0 : v > 127 ? 127 : v); }
       any = true;
     }
+    else if (n >= 2 && !strcasecmp(t[0], "pmax")) {
+      for (int c = 0; c < n - 1; ++c) { int v = atoi(t[c + 1]); r.pmax[c] = (uint8_t)(v < ST_P_MIN ? ST_P_MIN : v > 50 ? 50 : v); }
+      any = true;
+    }
     else if (n >= 3 && !strcasecmp(t[0], "ch")) {
       int c = atoi(t[1]) - 1; if (c < 0 || c >= CH) continue;
       ChanCfg& cc = r.ch[c];
@@ -59,6 +64,8 @@ bool parseRobotCfg(const char* text, size_t len, Robot& r) {
   return any;
 }
 
+int gainToP(const Robot& r, int c, int g) { int p = (r.pmax[c] * g + 500) / 1000; return p < ST_P_MIN ? ST_P_MIN : p; }
+int gainToLimit(int g) { return g >= 100 ? 1000 : g < 0 ? 0 : g * 10; }
 uint16_t startVal(const Robot& r, int c) { return r.start[c] == 64 ? 2048 : (uint16_t)((int32_t)r.start[c] * VMAX / 127); }
 
 int valToRaw(const ChanCfg& c, uint16_t v) {

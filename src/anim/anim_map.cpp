@@ -27,7 +27,7 @@ struct TDef {
   const char* in[2]; const char* out[3]; float indef[2];
   uint8_t nP; PDef p[6];
 };
-enum T : uint8_t { KNOB, CHAN, LFO, CONST, BREATH, WANDER, SCALE, CURVE, SUM, SLEW, LOWPASS, FOLLOW, ANTIC, DELAY, FAN, SCRUB, IK2, OUTCH, NTYPES };
+enum T : uint8_t { KNOB, CHAN, LFO, CONST, BREATH, WANDER, SCALE, CURVE, SUM, SLEW, LOWPASS, FOLLOW, ANTIC, DELAY, FAN, SCRUB, IK2, OUTCH, SMOOTH, MORPH, SPRING, HOLD, NTYPES };
 
 const TDef TT[NTYPES] = {
   /*KNOB*/   { "in.knob",       0, 1, {nullptr, nullptr}, {"out", nullptr, nullptr}, {0, 0}, 1, {{"value", .5f, nullptr}} },
@@ -48,6 +48,10 @@ const TDef TT[NTYPES] = {
   /*SCRUB*/  { "map.scrub",     1, 3, {"pos", nullptr}, {"a", "b", "c"}, {0, 0}, 1, {{"take", 1, O_TAKE}} },
   /*IK2*/    { "kin.ik2",       2, 2, {"x", "y"}, {"shoulder", "elbow", nullptr}, {.5f, .5f}, 3, {{"l1", 1, nullptr}, {"l2", 1, nullptr}, {"elbow", 0, O_ELBOW}} },
   /*OUTCH*/  { "out.ch",        1, 0, {"in", nullptr}, {nullptr, nullptr, nullptr}, {.5f, 0}, 3, {{"ch", 1, nullptr}, {"min", 0, nullptr}, {"max", 4095, nullptr}} },
+  /*SMOOTH*/ { "fx.smooth",     2, 1, {"in", "on"}, {"out", nullptr, nullptr}, {0, 1}, 2, {{"tauon", 350, nullptr}, {"tauoff", 0, nullptr}} },
+  /*MORPH*/  { "fx.morph",      2, 1, {"in", "sel"}, {"out", nullptr, nullptr}, {0, 0}, 5, {{"ga", 1, nullptr}, {"oa", 0, nullptr}, {"gb", -1, nullptr}, {"ob", 1, nullptr}, {"fade", 1, nullptr}} },
+  /*SPRING*/ { "fx.spring",     2, 1, {"in", "on"}, {"out", nullptr, nullptr}, {0, 1}, 2, {{"freq", 1.2f, nullptr}, {"zeta", .3f, nullptr}} },
+  /*HOLD*/   { "fx.hold",       2, 1, {"in", "on"}, {"out", nullptr, nullptr}, {0, 1}, 2, {{"start", .5f, nullptr}, {"fade", .3f, nullptr}} },
 };
 // in-port defaults of single-input blocks are 0 (the table leaves them 0) except out.ch (.5), as in the editor.
 
@@ -159,6 +163,7 @@ void MapGraph::resetBank(Bank& b) {
 }
 
 void MapGraph::reset() { resetBank(_b[_cur]); }
+void MapGraph::resetHolds() { Bank& b = _b[_cur]; for (int i = 0; i < b.n; ++i) if (b.nd[i].type == HOLD) b.nd[i].init = false; }
 
 bool MapGraph::load(const char* json, size_t len, char* err, size_t errN) {
   initTakes();
@@ -401,6 +406,34 @@ void MapGraph::evalNode(Bank& b, Node& n) {
     case SUM:   n.out[0] = x0 * p[0] + x1 * p[1] + p[2]; break;
     case SLEW:  { if (!n.init) { n.init = true; n.s[0] = x0; } float dd = p[0] * DT; n.s[0] += clampf(x0 - n.s[0], -dd, dd); n.out[0] = n.s[0]; break; }
     case LOWPASS: { if (!n.init) { n.init = true; n.s[0] = x0; } float a = DT / (p[0] / 1000.0f + DT); n.s[0] += a * (x0 - n.s[0]); n.out[0] = n.s[0]; break; }
+    case SMOOTH: {                                        // two low-passes in a row; the time constant glides, so switching never jumps
+      float want = p[x1 > .5f ? 0 : 1] / 1000.0f;
+      if (!n.init) { n.init = true; n.s[0] = n.s[1] = x0; n.s[2] = want; }
+      n.s[2] += DT / (.3f + DT) * (want - n.s[2]); if (fabsf(want - n.s[2]) < .002f) n.s[2] = want;
+      float a = DT / (n.s[2] / 2 + DT); n.s[0] += a * (x0 - n.s[0]); n.s[1] += a * (n.s[0] - n.s[1]); n.out[0] = n.s[1]; break;
+    }
+    case MORPH: {                                         // scale A or scale B, faded over 'fade' seconds
+      float want = x1 > .5f ? 1.0f : 0.0f;
+      if (!n.init) { n.init = true; n.s[0] = want; }
+      float dd = DT / (p[4] > DT ? p[4] : DT); n.s[0] += clampf(want - n.s[0], -dd, dd);
+      float va = clamp01(x0 * p[0] + p[1]), vb = clamp01(x0 * p[2] + p[3]); n.out[0] = va + (vb - va) * sm(n.s[0]); break;
+    }
+    case SPRING: {                                        // off: straight through; on: the spring of FOLLOW.  The spring always runs, so fading over does not jump
+      float want = x1 > .5f ? 1.0f : 0.0f;
+      if (!n.init) { n.init = true; n.s[0] = x0; n.s[1] = 0; n.s[2] = want; }
+      float w = 6.2832f * p[0], h = DT / 4;
+      for (int k = 0; k < 4; ++k) { float a = w * w * (x0 - n.s[0]) - 2 * p[1] * w * n.s[1]; n.s[1] += a * h; n.s[0] += n.s[1] * h; }
+      n.s[2] += clampf(want - n.s[2], -DT / .3f, DT / .3f); n.out[0] = x0 + (n.s[0] - x0) * n.s[2]; break;
+    }
+    case HOLD: {                                          // on: follow the input (glides there in 'fade' seconds); off: stand still
+      const bool on = x1 > .5f;
+      if (!n.init) { n.init = true; n.s[0] = p[0]; n.s[3] = 0; }
+      if (on) {
+        if (n.s[3] < .5f) { n.s[1] = 0; n.s[2] = n.s[0]; }   // just switched on: s2 = where the glide starts, s1 = progress
+        n.s[1] = clamp01(n.s[1] + DT / (p[1] > DT ? p[1] : DT)); n.s[0] = n.s[2] + (x0 - n.s[2]) * sm(n.s[1]);
+      }
+      n.s[3] = on ? 1.0f : 0.0f; n.out[0] = n.s[0]; break;
+    }
     case FOLLOW: {
       if (!n.init) { n.init = true; n.s[0] = x0; n.s[1] = 0; }
       float w = 6.2832f * p[0], h = DT / 4;

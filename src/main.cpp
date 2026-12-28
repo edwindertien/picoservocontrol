@@ -394,7 +394,11 @@ void loop() {
 #endif
   app.tick();
 
+#if defined(BOARD_ANIM_PICO2W)
+  { uint32_t t0 = micros(); cli.poll(); animStation.latPart(AnimStation::LP_CLI, t0); }
+#else
   cli.poll();
+#endif
 
   if (appState.midi.active) StatusLed::amber();
   else                       StatusLed::green();

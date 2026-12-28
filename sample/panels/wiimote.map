@@ -1,0 +1,24 @@
+# Nintendo Wiimote with Nunchuk, position control, over Bluetooth (Input > Wiimote: connect, hold 1 + 2 on the Wiimote).
+# The graph 'wiimote-arm' does the work; same joints as on the F310.  The tilt works only while B is held.
+#   Nunchuk stick   horizontal = pan (ch 1)       vertical = centre: collapsed; up: lift + elbow stretch out (ch 2, 3); down: only the elbow opens, half way
+#   Wiimote tilt    left / right = roll (ch 5)    nose up / down = head tilt (wrist ch 4); 60 degrees = head: to the end, roll: half way
+#   B (trigger)     hold = roll and head follow the tilt, release = they stay where they are
+#   A               hold = beak (gripper ch 6) open, release = closed
+#   + / -           gain (servo P) + / - 10 %, down to 30 %
+#   1 = record / stop   2 = stop   HOME = home (arm stays there until the stick, A or B is used)
+#   D-pad left / right = previous / next take   up = loop   down = play / stop
+# Buttons: 0 "2", 1 "1", 2 B, 3 A, 4 minus, 7 HOME, 8 left, 9 right, 10 down, 11 up, 12 plus, 13 Nunchuk C, 14 Nunchuk Z.
+# Axes: 0 / 1 stick, 2 / 3 Wiimote roll / pitch, 4 / 5 Nunchuk roll / pitch (free).
+panel,Wiimote + Nunchuk
+kind,hid
+map,wiimote-arm
+usb,057e,0306
+in,btn,1,rectoggle
+in,btn,0,stop
+in,btn,7,home
+in,btn,10,playtoggle
+in,btn,12,gainstep,-,100
+in,btn,4,gainstep,-,-100,300
+in,btn,8,takeprev
+in,btn,9,takenext
+in,btn,11,loop

@@ -4,6 +4,17 @@
  "frameMs": 20,
  "nodes": [
   {
+   "id": "sd",
+   "type": "in.knob",
+   "p": {
+    "name": "SD follow",
+    "bind": "axis 7",
+    "value": 0
+   },
+   "x": 12,
+   "y": 670
+  },
+  {
    "id": "kp",
    "type": "in.knob",
    "p": {
@@ -31,7 +42,7 @@
    "p": {
     "tau": 80
    },
-   "x": 390,
+   "x": 590,
    "y": 10
   },
   {
@@ -40,8 +51,8 @@
    "p": {
     "ch": 1,
     "label": "pan",
-    "min": 745,
-    "max": 3351
+    "min": 0,
+    "max": 4095
    },
    "x": 800,
    "y": 10
@@ -61,8 +72,8 @@
    "id": "sw",
    "type": "fx.scale",
    "p": {
-    "gain": -0.55,
-    "offset": 0.775,
+    "gain": -1.1,
+    "offset": 1.05,
     "clamp": "on"
    },
    "x": 200,
@@ -74,7 +85,7 @@
    "p": {
     "tau": 80
    },
-   "x": 390,
+   "x": 590,
    "y": 340
   },
   {
@@ -117,7 +128,7 @@
    "p": {
     "tau": 80
    },
-   "x": 390,
+   "x": 590,
    "y": 450
   },
   {
@@ -149,7 +160,7 @@
    "p": {
     "tau": 60
    },
-   "x": 390,
+   "x": 590,
    "y": 560
   },
   {
@@ -158,8 +169,8 @@
    "p": {
     "ch": 6,
     "label": "gripper",
-    "min": 819,
-    "max": 2293
+    "min": 0,
+    "max": 2048
    },
    "x": 800,
    "y": 560
@@ -170,7 +181,7 @@
    "p": {
     "name": "Left Y extend",
     "bind": "axis 2",
-    "value": 0.5
+    "value": 0
    },
    "x": 12,
    "y": 120
@@ -179,8 +190,8 @@
    "id": "sl",
    "type": "fx.scale",
    "p": {
-    "gain": 0.4084,
-    "offset": 0.2612,
+    "gain": 1.1,
+    "offset": -0.05,
     "clamp": "on"
    },
    "x": 200,
@@ -193,7 +204,7 @@
     "freq": 2.2,
     "zeta": 0.5
    },
-   "x": 390,
+   "x": 590,
    "y": 120
   },
   {
@@ -212,8 +223,8 @@
    "id": "se",
    "type": "fx.scale",
    "p": {
-    "gain": -0.464,
-    "offset": 0.6974,
+    "gain": -1.1,
+    "offset": 1.05,
     "clamp": "on"
    },
    "x": 200,
@@ -226,7 +237,7 @@
     "freq": 2.2,
     "zeta": 0.5
    },
-   "x": 390,
+   "x": 590,
    "y": 230
   },
   {
@@ -247,20 +258,88 @@
    "p": {
     "name": "SC grip",
     "bind": "axis 4",
-    "value": 0.5
+    "value": 0
    },
    "x": 12,
    "y": 560
+  },
+  {
+   "id": "m0",
+   "type": "fx.spring",
+   "p": {
+    "freq": 1.2,
+    "zeta": 0.3
+   },
+   "x": 390,
+   "y": 10
+  },
+  {
+   "id": "m1",
+   "type": "fx.spring",
+   "p": {
+    "freq": 1.2,
+    "zeta": 0.35
+   },
+   "x": 390,
+   "y": 120
+  },
+  {
+   "id": "m2",
+   "type": "fx.spring",
+   "p": {
+    "freq": 1.2,
+    "zeta": 0.35
+   },
+   "x": 390,
+   "y": 230
+  },
+  {
+   "id": "m3",
+   "type": "fx.spring",
+   "p": {
+    "freq": 1.0,
+    "zeta": 0.28
+   },
+   "x": 390,
+   "y": 340
+  },
+  {
+   "id": "m4",
+   "type": "fx.spring",
+   "p": {
+    "freq": 1.0,
+    "zeta": 0.3
+   },
+   "x": 390,
+   "y": 450
+  },
+  {
+   "id": "dr",
+   "type": "fx.sum",
+   "p": {
+    "ga": -0.35,
+    "gb": 0.35,
+    "offset": 0
+   },
+   "x": 590,
+   "y": 670
+  },
+  {
+   "id": "wd",
+   "type": "fx.sum",
+   "p": {
+    "ga": 1,
+    "gb": 1,
+    "offset": 0
+   },
+   "x": 800,
+   "y": 670
   }
  ],
  "wires": [
   [
    "kp.out",
    "sp.in"
-  ],
-  [
-   "sp.out",
-   "lp.in"
   ],
   [
    "lp.out",
@@ -271,20 +350,12 @@
    "sl.in"
   ],
   [
-   "sl.out",
-   "fl.in"
-  ],
-  [
    "fl.out",
    "o1.in"
   ],
   [
    "ke.out",
    "se.in"
-  ],
-  [
-   "se.out",
-   "fe.in"
   ],
   [
    "fe.out",
@@ -295,20 +366,12 @@
    "sw.in"
   ],
   [
-   "sw.out",
-   "lw.in"
-  ],
-  [
    "lw.out",
    "o3.in"
   ],
   [
    "kr.out",
    "sr.in"
-  ],
-  [
-   "sr.out",
-   "lr.in"
   ],
   [
    "lr.out",
@@ -319,12 +382,88 @@
    "sg.in"
   ],
   [
+   "lg.out",
+   "o5.in"
+  ],
+  [
+   "sp.out",
+   "m0.in"
+  ],
+  [
+   "sd.out",
+   "m0.on"
+  ],
+  [
+   "m0.out",
+   "lp.in"
+  ],
+  [
+   "sl.out",
+   "m1.in"
+  ],
+  [
+   "sd.out",
+   "m1.on"
+  ],
+  [
+   "m1.out",
+   "fl.in"
+  ],
+  [
+   "se.out",
+   "m2.in"
+  ],
+  [
+   "sd.out",
+   "m2.on"
+  ],
+  [
+   "m2.out",
+   "fe.in"
+  ],
+  [
+   "sw.out",
+   "m3.in"
+  ],
+  [
+   "sd.out",
+   "m3.on"
+  ],
+  [
+   "sr.out",
+   "m4.in"
+  ],
+  [
+   "sd.out",
+   "m4.on"
+  ],
+  [
+   "m4.out",
+   "lr.in"
+  ],
+  [
    "sg.out",
    "lg.in"
   ],
   [
-   "lg.out",
-   "o5.in"
+   "m1.out",
+   "dr.a"
+  ],
+  [
+   "sl.out",
+   "dr.b"
+  ],
+  [
+   "m3.out",
+   "wd.a"
+  ],
+  [
+   "dr.out",
+   "wd.b"
+  ],
+  [
+   "wd.out",
+   "lw.in"
   ]
  ]
 }

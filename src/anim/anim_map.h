@@ -37,6 +37,8 @@ public:
   int  nodeCount() const { return _b[_cur].n; }
   void reset();                                   // clear all filter state (keeps the graph)
 
+  void resetHolds();                              // fx.hold blocks back to their start value
+
   // --- inputs ---
   void feedControl(uint8_t kind, uint8_t ch, uint8_t num, float v01);   // ch 1..16 for CC/NOTE, 0 when not applicable
   bool setInput(const char* id, float v);         // direct, by block id (CLI / tests)

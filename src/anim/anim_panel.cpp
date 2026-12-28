@@ -37,14 +37,16 @@ static int actFromName(const char* s) {
   static const N T[] = {{"val", Act::Val}, {"rel", Act::Rel}, {"rate", Act::Rate}, {"knob", Act::Knob}, {"arm", Act::Arm}, {"mute", Act::Mute},
     {"solo", Act::Solo}, {"armall", Act::ArmAll}, {"play", Act::Play}, {"playtoggle", Act::PlayToggle}, {"stop", Act::Stop}, {"rec", Act::Rec},
     {"rectoggle", Act::RecToggle}, {"loop", Act::Loop}, {"home", Act::Home}, {"teach", Act::Teach}, {"stepf", Act::StepF}, {"stepb", Act::StepB},
-    {"jog", Act::Jog}, {"scrub", Act::Scrub}, {"gain", Act::Gain}, {"limp", Act::Limp}, {"torque", Act::Torque}, {"stophome", Act::StopHome}};
+    {"jog", Act::Jog}, {"scrub", Act::Scrub}, {"gain", Act::Gain}, {"limp", Act::Limp}, {"torque", Act::Torque}, {"stophome", Act::StopHome}, {"smooth", Act::Smooth}, {"gainstep", Act::GainStep},
+    {"rewind", Act::Rewind}, {"takeprev", Act::TakePrev}, {"takenext", Act::TakeNext},
+    {"amp", Act::Amp}, {"freq", Act::Freq}, {"phase", Act::Phase}, {"hold", Act::Hold}};
   for (const N& x : T) if (!strcasecmp(s, x.n)) return (int)x.a;
   return -1;
 }
 static int whatFromName(const char* s) {
   struct N { const char* n; What w; };
   static const N T[] = {{"pos", What::Pos}, {"arm", What::Arm}, {"mute", What::Mute}, {"solo", What::Solo}, {"play", What::Play},
-    {"stop", What::Stop}, {"rec", What::Rec}, {"loop", What::Loop}, {"teach", What::Teach}, {"torque", What::Torque}, {"gain", What::Gain}, {"home", What::Home}};
+    {"stop", What::Stop}, {"rec", What::Rec}, {"loop", What::Loop}, {"teach", What::Teach}, {"torque", What::Torque}, {"gain", What::Gain}, {"home", What::Home}, {"hold", What::Hold}};
   for (const N& x : T) if (!strcasecmp(s, x.n)) return (int)x.w;
   return -1;
 }
@@ -79,14 +81,20 @@ bool Panel::parseLine(char* line) {
     r.num = (uint16_t)atoi(t[2]);
     int a = actFromName(t[3]); if (a < 0) return false; r.act = (uint8_t)a;
     r.arg = (n >= 5 && isNum(t[4])) ? (uint8_t)atoi(t[4]) : 0;
-    bool needCh = (Act)a == Act::Val || (Act)a == Act::Rel || (Act)a == Act::Rate || (Act)a == Act::Knob || (Act)a == Act::Arm || (Act)a == Act::Mute || (Act)a == Act::Solo;
+    bool needCh = (Act)a == Act::Val || (Act)a == Act::Rel || (Act)a == Act::Rate || (Act)a == Act::Knob || (Act)a == Act::Arm || (Act)a == Act::Mute || (Act)a == Act::Solo
+               || (Act)a == Act::Amp || (Act)a == Act::Freq || (Act)a == Act::Phase || (Act)a == Act::Hold;
     if (needCh && (r.arg < 1 || r.arg > CH)) return false;
     for (int i = 5; i < n; ++i) {
       if (!strcasecmp(t[i], "abs")) r.rm = (uint8_t)RelMode::Abs; else if (!strcasecmp(t[i], "bin")) r.rm = (uint8_t)RelMode::Bin;
       else if (!strcasecmp(t[i], "sign")) r.rm = (uint8_t)RelMode::Sign; else if (!strcasecmp(t[i], "twos")) r.rm = (uint8_t)RelMode::Twos;
+      else if (!strcasecmp(t[i], "speed")) r.rm = (uint8_t)RelMode::Speed;
       else if (!strcasecmp(t[i], "inv")) r.inv = true; else if (!strcasecmp(t[i], "uni")) r.uni = true; else if (!strcasecmp(t[i], "tog")) r.tog = true;
+      else if (!strcasecmp(t[i], "expo")) r.expo = true;
       else if (isNum(t[i]) && r.p1 == 0) r.p1 = (int16_t)atoi(t[i]);
+      else if (isNum(t[i]) && r.hi == 0) r.hi = (int16_t)atoi(t[i]);
     }
+    if ((Act)a == Act::GainStep) { if (!r.p1) r.p1 = 100; if (r.hi < 0) r.hi = 0; _in[_nIn++] = r; return true; }   // here 'hi' is the lowest gain
+    if (r.hi <= 0 || r.hi > VMAX) r.hi = VMAX;
     if (r.p1 == 0) r.p1 = ((Act)a == Act::Rel) ? 32 : ((Act)a == Act::Rate) ? 1200 : ((Act)a == Act::Jog) ? 40 : 1;
     _in[_nIn++] = r; return true;
   }
@@ -98,7 +106,7 @@ bool Panel::parseLine(char* line) {
     int w = whatFromName(t[3]); if (w < 0) return false; o.what = (uint8_t)w;
     o.arg = (n >= 5 && isNum(t[4])) ? (uint8_t)atoi(t[4]) : 0;
     o.lo = (n >= 6) ? (uint8_t)atoi(t[5]) : 0; o.hi = (n >= 7) ? (uint8_t)atoi(t[6]) : 127;
-    bool needCh = o.what <= (uint8_t)What::Solo;
+    bool needCh = o.what <= (uint8_t)What::Solo || (What)o.what == What::Hold;
     if (needCh && (o.arg < 1 || o.arg > CH)) return false;
     o.sent = -1; _out[_nOut++] = o; return true;
   }
@@ -126,6 +134,7 @@ int Panel::decodeRel(InRule& r, int v) {
     case RelMode::Bin:  return v - 64;
     case RelMode::Sign: return v < 64 ? v : -(v - 64);
     case RelMode::Twos: return v < 64 ? v : v - 128;
+    case RelMode::Speed: return v < 64 ? v : 0;
   }
   return 0;
 }
@@ -141,8 +150,9 @@ void Panel::apply(InRule& r, int v, bool press, PanelHost& h) {
       if (v12 > VMAX) v12 = VMAX;
       h.setValue(ch, r.inv ? VMAX - v12 : v12); break; }
     case Act::Rel:  { int d = decodeRel(r, v); if (d) h.nudge(ch, (r.inv ? -d : d) * r.p1); break; }
+    case Act::Rate: if (r.src == Src::Btn) r.last = press ? 1 : 0; break;     // moves in tick() while the button is down
     case Act::Knob: h.setKnob(ch, v); break;
-    case Act::Jog:  { int d = decodeRel(r, v); if (d) h.jog(d * r.p1); break; }
+    case Act::Jog:  { int d = decodeRel(r, v); if (d) h.jog((r.inv ? -d : d) * r.p1); break; }
     case Act::Scrub: h.scrub(v * VMAX / 127); break;
     case Act::Gain:  {                                  // optional floor (permille) as the last number: "in,axis,5,gain,0,300" = a 3-way switch gives 30 / 65 / 100 %
       int g = (r.src == Src::Axis) ? (int)(((int32_t)v + 32767) * 1000 / 65534) : v * 1000 / 127; if (g < 0) g = 0; if (g > 1000) g = 1000;
@@ -150,11 +160,16 @@ void Panel::apply(InRule& r, int v, bool press, PanelHost& h) {
       if (r.p1 > 1) g = r.p1 + g * (1000 - r.p1) / 1000;
       h.gain(g); break; }
     case Act::Limp:  { bool on = (r.src == Src::Axis) ? v > 0 : v >= 64; h.limp(r.inv ? !on : on); break; }     // switch / level, not a toggle
-    case Act::Arm: case Act::Mute: case Act::Solo: if (press) h.toggle(a, ch); break;
+    case Act::Smooth: { bool on = (r.src == Src::Axis) ? v > 0 : v >= 64; h.smooth(r.inv ? !on : on); break; }   // same threshold as the blocks of a graph
+    case Act::Arm: case Act::Mute: case Act::Solo: case Act::Hold: if (press) h.toggle(a, ch); break;
+    case Act::Amp: case Act::Freq: case Act::Phase: {     // only for 7-bit controls and absolute axes
+      int k = r.src == Src::Axis ? (int)(((int32_t)v + 32767) * 127 / 65534) : v; h.pattern(a, ch, r.inv ? 127 - k : k); break; }
     case Act::ArmAll: if (press) h.armAll(); break;
-    case Act::StepF: if (press) h.step(+1); break;
-    case Act::StepB: if (press) h.step(-1); break;
+    case Act::GainStep: if (press) h.gainStep(r.p1, r.hi); break;
+    case Act::StepF: if (press) { if (r.p1 > 1) h.jog(r.p1); else h.step(+1); } break;
+    case Act::StepB: if (press) { if (r.p1 > 1) h.jog(-r.p1); else h.step(-1); } break;
     case Act::Play: case Act::PlayToggle: case Act::Stop: case Act::Rec: case Act::RecToggle: case Act::Loop: case Act::Home: case Act::Teach: case Act::Torque: case Act::StopHome:
+    case Act::Rewind: case Act::TakePrev: case Act::TakeNext:
       if (press) h.transport(a);
       break;
     default: break;
@@ -197,18 +212,33 @@ void Panel::onAxis(int idx, int16_t v) {
   _axis[idx] = v; _seen |= (uint8_t)(1u << idx);
 }
 
+void Panel::release() {
+  _seen = 0;
+  for (int i = 0; i < _nIn; ++i) if ((Act)_in[i].act == Act::Rate) { _in[i].last = 0; _in[i].acc = _in[i].vel = 0; }
+}
+
 void Panel::onButton(int idx, bool pressed, PanelHost& h) {
   if (!_hid) return;
   for (int i = 0; i < _nIn; ++i) if (_in[i].src == Src::Btn && _in[i].num == idx) apply(_in[i], pressed ? 127 : 0, pressed, h);
 }
 
+static bool isPattern(uint8_t a) { return (Act)a == Act::Amp || (Act)a == Act::Freq || (Act)a == Act::Phase; }
+
 void Panel::tick(uint32_t dtMs, PanelHost& h) {
   if (!_hid) return;
   for (int i = 0; i < _nIn; ++i) {
     InRule& r = _in[i];
+    if (r.src == Src::Btn && (Act)r.act == Act::Rate) {   // button held: full speed, reached and left in 0.2 s
+      float want = r.last > 0 ? 1.0f : 0.0f, d = (float)dtMs / 200.0f;
+      r.vel = want > r.vel ? (r.vel + d > want ? want : r.vel + d) : (r.vel - d < want ? want : r.vel - d);
+      if (r.vel == 0) { r.acc = 0; continue; }
+      r.acc += (r.inv ? -r.vel : r.vel) * (float)r.p1 * (float)dtMs / 1000.0f;
+      int whole = (int)r.acc; if (whole) { r.acc -= whole; h.nudge((int)r.arg - 1, whole, r.hi); }
+      continue;
+    }
     if (r.src != Src::Axis) continue;
     int idx = (int)r.num; if (idx < 0 || idx >= 8 || !(_seen & (1u << idx))) continue;
-    if ((Act)r.act == Act::Val || (Act)r.act == Act::Gain || (Act)r.act == Act::Limp) continue;   // absolute axes / switches are forwarded below on change
+    if ((Act)r.act == Act::Val || (Act)r.act == Act::Gain || (Act)r.act == Act::Limp || (Act)r.act == Act::Smooth || isPattern(r.act)) continue;   // absolute axes / switches are forwarded below on change
     if ((Act)r.act != Act::Rate) continue;
     float norm;
     int v = _axis[idx];
@@ -217,15 +247,16 @@ void Panel::tick(uint32_t dtMs, PanelHost& h) {
       if (v > -_deadzone && v < _deadzone) { r.acc = 0; continue; }
       norm = (v > 0) ? (float)(v - _deadzone) / (32767 - _deadzone) : (float)(v + _deadzone) / (32767 - _deadzone);
     }
+    if (r.expo) norm *= norm < 0 ? -norm : norm;          // fine control around the middle
     if (norm == 0) continue;
     r.acc += (r.inv ? -norm : norm) * (float)r.p1 * (float)dtMs / 1000.0f;
     int whole = (int)r.acc;
-    if (whole) { r.acc -= whole; h.nudge((int)r.arg - 1, whole); }
+    if (whole) { r.acc -= whole; h.nudge((int)r.arg - 1, whole, r.hi); }
   }
   // absolute axes (pots / switches on an RC transmitter)
   for (int i = 0; i < _nIn; ++i) {
     InRule& r = _in[i];
-    if (r.src == Src::Axis && ((Act)r.act == Act::Val || (Act)r.act == Act::Gain || (Act)r.act == Act::Limp)) {
+    if (r.src == Src::Axis && ((Act)r.act == Act::Val || (Act)r.act == Act::Gain || (Act)r.act == Act::Limp || (Act)r.act == Act::Smooth || isPattern(r.act))) {
       int idx = (int)r.num; if (idx < 0 || idx >= 8 || !(_seen & (1u << idx))) continue;
       if (r.last != _axis[idx]) { r.last = _axis[idx]; apply(r, _axis[idx], false, h); }
     }
@@ -251,6 +282,7 @@ void Panel::feedback(const PanelState& s, SendFn send, void* ctx, bool force) {
       case What::Arm:  on = s.arm[ch]; break;
       case What::Mute: on = s.mute[ch]; break;
       case What::Solo: on = s.solo[ch]; break;
+      case What::Hold: on = s.hold[ch]; break;
       case What::Play: on = s.playing; break;
       case What::Rec:  on = s.recording; break;
       case What::Stop: on = !s.playing && !s.recording; break;

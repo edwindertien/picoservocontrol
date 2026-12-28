@@ -106,6 +106,12 @@ public:
   int rawReadByte(uint8_t id, uint8_t reg) { return _servo.readByte(id, reg); }
   int rawWriteByte(uint8_t id, uint8_t reg, uint8_t val) { return _servo.writeByte(id, reg, val); }
 
+  // Position gain while running.  The register is in the EEPROM area: with the lock on (55 = 1) the servo uses the value without storing it.
+  bool setP(uint8_t id, uint8_t p) { return _servo.writeByte(id, 55, 1) >= 0 && _servo.writeByte(id, 21, p) >= 0; }
+
+  // No servo answers: send the writes without waiting for a reply (0.6 ms instead of 6 ms each).  Reads still wait.
+  void waitAck(bool on) { _servo.Level = on ? 1 : 0; }
+
   // Switch between STS (ST3215, default) and SCS (SC09) sub-protocol.
   // Affects EEPROM lock register address and position range only.
   void setScsMode(bool scs); // implementation in servo_bus.cpp — also sets _servo.End
